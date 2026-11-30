@@ -26,9 +26,17 @@ const norm = (u: string) => {
   return url.href.replace(/\/(?=$|\?)/, '') || SITE
 }
 
-async function text(url: string) {
-  const res = await fetch(url, { headers: { 'user-agent': 'ScaleX-index-audit' } })
-  return res.ok ? res.text() : ''
+const failed = new Map<string, number>()
+/** One retry after a pause: the site throttles bursts, and a dropped page would look like missing links. */
+async function text(url: string, retry = true): Promise<string> {
+  const res = await fetch(url, { headers: { 'user-agent': 'ScaleX-index-audit' } }).catch(() => null)
+  if (res?.ok) return res.text()
+  if (retry) {
+    await new Promise((r) => setTimeout(r, 3000))
+    return text(url, false)
+  }
+  failed.set(url, res?.status ?? 0)
+  return ''
 }
 
 async function sitemapUrls(): Promise<string[]> {
@@ -97,7 +105,7 @@ const kind = (u: string) => new URL(u).pathname.split('/')[1] || 'home'
 const urls = await sitemapUrls()
 console.log(`${urls.length} sitemap URLs; crawling…`)
 const { depth, inlinks } = await crawl()
-console.log(`crawled ${depth.size} pages; inspecting…`)
+console.log(`crawled ${depth.size} pages, ${failed.size} failed to load`, [...failed].slice(0, 10))
 const rows: any[] = []
 for (let i = 0; i < urls.length; i += 5) {
   rows.push(
@@ -124,7 +132,7 @@ const date = new Date().toISOString().slice(0, 10)
 const md = [
   `# MarketX index audit, ${date}`,
   '',
-  `${rows.length} sitemap URLs. Crawl from the home page reached ${depth.size} pages.`,
+  `${rows.length} sitemap URLs. Crawl from the home page reached ${depth.size} pages (${failed.size} failed to load after a retry).`,
   '',
   '## Google coverage',
   '',

@@ -1,0 +1,45 @@
+import { describe, it, expect } from 'vitest'
+import { checkPost, type PostInput, type PostProposal } from '../postProposal'
+import { parseRss } from '../../../../sources/server/utils/news'
+
+const input: PostInput = {
+  product: { ref: '1', title: 'Abaya gown, ADR 529', description: '', price: 35000, currency: 'NGN', storeName: 'Grandeur', shipsFrom: 'Ibadan', imageUrls: ['a', 'b'] },
+  city: 'Lagos',
+  delivery: 'Delivery to Lagos with GIG, priced at checkout',
+  headlines: [{ title: 'Gas price rises', link: 'https://x/1', source: 'Punch' }],
+  occasions: [{ name: 'Christmas', note: '' }],
+}
+const post = (caption: string, extra: Partial<PostProposal> = {}): PostProposal => ({
+  hook: { kind: 'none', ref: '', why: '' },
+  caption,
+  photo: 0,
+  hashtags: [],
+  claims: [],
+  confidence: 'high',
+  ...extra,
+})
+
+describe('checkPost', () => {
+  it('passes an honest post', () => {
+    expect(checkPost(input, post('Owambe this weekend?\nAbaya gown, ₦35,000. Pay safely with escrow.\n{link}'))).toEqual([])
+  })
+
+  it('catches invented money, promises and pressure', () => {
+    const p = checkPost(input, post('Now ₦30,000, 20% off! Delivered in 2 days. Only 3 left. Call 08031234567 — HURRY'))
+    expect(p).toEqual(
+      expect.arrayContaining(['no product link', 'em dash', 'shouting (!!! or ALL CAPS)', 'amount other than the price ₦35,000', 'delivery promise', 'discount claim', 'scarcity claim', 'phone number']),
+    )
+  })
+
+  it('only accepts hooks it was given', () => {
+    expect(checkPost(input, post('{link}', { hook: { kind: 'news', ref: 'https://elsewhere', why: '' } }))).toContain('news hook not from the given headlines')
+    expect(checkPost(input, post('{link}', { hook: { kind: 'occasion', ref: 'Christmas', why: '' } }))).toEqual([])
+  })
+})
+
+describe('parseRss', () => {
+  it('reads CDATA titles and entities', () => {
+    const xml = '<item><title><![CDATA[Fuel &#8211; price &amp; queues]]></title><link>https://p/1</link><pubDate>Fri, 13 Nov 2026 10:00:00 +0100</pubDate></item>'
+    expect(parseRss(xml, 'Punch')).toEqual([{ title: 'Fuel - price & queues', link: 'https://p/1', source: 'Punch', published: '2026-11-13T09:00:00.000Z' }])
+  })
+})
