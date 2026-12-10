@@ -5,7 +5,7 @@ import { timingSafeEqual } from 'node:crypto'
 // ponytail: one shared password; per-person sign-in through Eigen when more people need it.
 export default defineEventHandler((event) => {
   const path = event.path.split('?')[0]!
-  if (path !== '/dashboard' && path !== '/growth' && !path.startsWith('/api/ops/')) return
+  if (!['/dashboard', '/growth', '/connect'].includes(path) && !path.startsWith('/api/ops/')) return
   // Ops writes are JSON only: a cross-site form can't send that without a CORS preflight, so the
   // browser's remembered Basic sign-in can't be used to start or stop experiments from elsewhere.
   if (event.method !== 'GET' && !(getHeader(event, 'content-type') ?? '').includes('application/json')) {

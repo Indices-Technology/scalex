@@ -20,9 +20,31 @@ export interface Play {
   mode: 'ready' | 'assisted' | 'planned'
   /** Value events per week the business must already have before this play is allowed. */
   minWeeklyValue?: number
+  /** How it runs, in order, and who does each step. */
+  steps: PlayStep[]
+  /** A sample of what it produces, with {business} {product} {city} {price} {link} {name} to fill in. */
+  material: Material
 }
 
-export const PLAYS: Play[] = [
+export interface PlayStep {
+  who: 'scalex' | 'you' | 'business'
+  text: string
+}
+
+export interface Material {
+  kind: 'post' | 'message' | 'email' | 'card' | 'listing' | 'search' | 'notice' | 'checklist' | 'ad'
+  /** Channel or surface it appears on, e.g. "WhatsApp status". */
+  where: string
+  title?: string
+  body: string
+  /** listing: the text before. */
+  before?: string
+  /** checklist items, or extra lines. */
+  items?: string[]
+  cta?: string
+}
+
+const BASE: Omit<Play, 'steps' | 'material'>[] = [
   {
     key: 'listing-optimizer',
     name: 'Listing optimizer',
@@ -175,6 +197,153 @@ export const PLAYS: Play[] = [
     minWeeklyValue: 10,
   },
 ]
+
+const S = (who: PlayStep['who'], text: string): PlayStep => ({ who, text })
+const MEASURE = S('scalex', 'Counts the people its links bring and compares the stage with the same number of days before.')
+
+/** What each play looks like in practice. Copy rules: no em-dashes, no made-up discounts or deadlines. */
+const GUIDES: Record<string, Pick<Play, 'steps' | 'material'>> = {
+  'listing-optimizer': {
+    steps: [
+      S('scalex', 'Reads each listing and its photos, and the words buyers search with.'),
+      S('scalex', 'Rewrites the title and description using only facts it can see or the seller gave.'),
+      S('scalex', 'Checks every claim in code; anything it cannot confirm becomes a question for the seller.'),
+      S('business', 'Applies the changes for stores that opted in, keeps the original for undo.'),
+      MEASURE,
+    ],
+    material: { kind: 'listing', where: 'Product page and search', before: 'Abaya new stock', body: 'Black Crepe Abaya with Stone Cuffs, Free Size', items: ['Fabric: crepe', 'Sleeve: long, stone cuffs', 'Size: free size'] },
+  },
+  'search-pages': {
+    steps: [
+      S('scalex', 'Reads Search Console and Merchant Center every day.'),
+      S('scalex', 'Lists pages Google skipped or marked empty, and products rejected from free listings, with the reason.'),
+      S('business', 'Fixes the cause (missing price, empty page, broken image).'),
+      S('scalex', 'Asks Google to look again and watches the pages come back.'),
+      MEASURE,
+    ],
+    material: { kind: 'search', where: 'Google search and Shopping', title: '{product} in {city} | {business}', body: '{price}. Pay safely, the seller is paid after you confirm delivery. Delivery across Nigeria.' },
+  },
+  'social-posts': {
+    steps: [
+      S('scalex', 'Picks products with good photos for one city and finds this week\'s occasions and local news.'),
+      S('scalex', 'Writes one post per product and checks it: real price, no delivery promise, no discount claims.'),
+      S('you', 'Read each draft on the Approvals tab, edit if you like, approve or reject.'),
+      S('business', 'Posts approved drafts on its own Facebook Page and Instagram with a tracked link per Page.'),
+      MEASURE,
+    ],
+    material: {
+      kind: 'post',
+      where: 'Facebook Page and Instagram',
+      body: 'Getting ready for the weekend in {city}? The {product} is {price}, from a shop that ships to you. Your money is held until it arrives.\n\nSee it here: {link}',
+      items: ['#{city}', '#Abaya', '#ShopSafe'],
+    },
+  },
+  'share-kit': {
+    steps: [
+      S('scalex', 'Makes each customer a personal link and a ready-to-post image for their favourite product.'),
+      S('business', 'Shows the kit after a purchase and on the product page.'),
+      S('you', 'Set the reward, paid only when a shared link becomes a completed sale.'),
+      MEASURE,
+    ],
+    material: { kind: 'message', where: 'WhatsApp status', body: 'Got my {product} from {business} and it came exactly as shown. {price}, payment held until delivery: {link}' },
+  },
+  'supply-led-sharing': {
+    steps: [
+      S('scalex', 'Makes each seller a share card with photo, price, QR and their own link.'),
+      S('business', 'Puts the card one tap away in the seller\'s dashboard.'),
+      S('scalex', 'Reminds sellers who have not shared this week, with their best item.'),
+      MEASURE,
+    ],
+    material: { kind: 'card', where: 'Seller\'s WhatsApp and Instagram', title: '{product}', body: '{price} · Pay on {business}, protected until delivery', cta: 'Scan or tap to order' },
+  },
+  'community-seeding': {
+    steps: [
+      S('you', 'Choose the groups and people: city groups, campus reps, associations.'),
+      S('scalex', 'Gives each one a separate link and a short post that fits the group.'),
+      S('you', 'Share with the group owner or rep, who posts it.'),
+      MEASURE,
+    ],
+    material: { kind: 'message', where: 'Community group', body: 'For everyone in {city}: {business} lists local shops where your payment is held until you receive the item. This week: {product} at {price}. {link}' },
+  },
+  'first-value-trust': {
+    steps: [
+      S('scalex', 'Finds the moment new people stop (product page, delivery fee, payment).'),
+      S('business', 'Shows the trust message right there: protected payment, reviews, delivery.'),
+      MEASURE,
+    ],
+    material: { kind: 'notice', where: 'Product and checkout page', title: 'Your money is safe', body: 'We hold your payment until you confirm delivery. If it does not arrive as shown, you get it back.' },
+  },
+  'checkout-rescue': {
+    steps: [
+      S('scalex', 'Spots checkouts not finished after an hour, and why (delivery fee, failed payment).'),
+      S('business', 'Sends one helpful message on a channel the person opted into.'),
+      MEASURE,
+    ],
+    material: { kind: 'email', where: 'Email', title: 'Your {product} is still waiting', body: 'Hi {name}, your order did not go through. If the payment failed, you can try again here: {link}. Your money is only released to the seller after delivery.', cta: 'Finish my order' },
+  },
+  'first-order-credit': {
+    steps: [
+      S('you', 'Set the credit and the cap per sale.'),
+      S('business', 'Shows it to first-time buyers and pays it only when the order completes.'),
+      MEASURE,
+    ],
+    material: { kind: 'notice', where: 'Checkout', title: 'First order', body: 'A credit is applied to your first order on {business} when it completes.' },
+  },
+  'win-back': {
+    steps: [
+      S('scalex', 'Finds past customers whose category has new stock in their city.'),
+      S('business', 'Sends one message with three new items.'),
+      MEASURE,
+    ],
+    material: { kind: 'email', where: 'Email or push', title: 'New in {city}: more like your last order', body: 'Hi {name}, sellers near you just listed new items like the one you bought. {product} is {price}.', cta: 'See what is new' },
+  },
+  'referral-reward': {
+    steps: [
+      S('business', 'Gives each customer an invite link.'),
+      S('scalex', 'Tracks invites through to a first completed purchase.'),
+      S('business', 'Rewards both people only after that purchase completes.'),
+      MEASURE,
+    ],
+    material: { kind: 'message', where: 'WhatsApp', body: 'I use {business} to buy from shops in {city}, the payment is held until delivery. Join with my link and we both get a reward after your first order: {link}' },
+  },
+  'supply-recruit': {
+    steps: [
+      S('scalex', 'Finds businesses already selling what buyers search for, from permitted sources only.'),
+      S('scalex', 'Ranks them and writes a short personal invite with their own link.'),
+      S('you', 'Send each invite yourself, never as a bulk or cold business message.'),
+      MEASURE,
+    ],
+    material: { kind: 'message', where: 'Instagram DM', body: 'Hi {name}, people in {city} are searching for what you sell. {business} lists your shop for free and holds buyers\' payments until delivery, so they buy with confidence. Your invite: {link}' },
+  },
+  'supply-setup-help': {
+    steps: [
+      S('scalex', 'Finds new suppliers stuck on one setup step.'),
+      S('you', 'Do that step with them: a call or a message they opted into.'),
+      MEASURE,
+    ],
+    material: { kind: 'checklist', where: 'Supplier onboarding', title: 'Ready to sell', body: 'One step left before buyers can order:', items: ['Clear photos on a plain background', 'Price for every size', 'Delivery cities set', 'Payout account added'] },
+  },
+  'supply-first-sale': {
+    steps: [
+      S('scalex', 'Marks new suppliers without a sale yet.'),
+      S('scalex', 'Puts their best items first in every running reach play.'),
+      S('business', 'Tells the supplier when their item goes out, so they share it too.'),
+      MEASURE,
+    ],
+    material: { kind: 'checklist', where: 'Reach plays', title: 'First sale boost', body: 'For each new supplier:', items: ['Best photo picked', 'Featured in this week\'s posts', 'Share card sent to the supplier'] },
+  },
+  'paid-ads': {
+    steps: [
+      S('scalex', 'Picks products that already sell without ads.'),
+      S('you', 'Set a daily budget and approve each ad.'),
+      S('business', 'Runs the ad from its own ad account.'),
+      S('scalex', 'Counts cost per completed sale, not per click, and stops what does not pay.'),
+    ],
+    material: { kind: 'ad', where: 'Facebook and Instagram ads', title: '{product}', body: '{price} in {city}. Pay safely: the seller is paid after you receive it.', cta: 'Shop now' },
+  },
+}
+
+export const PLAYS: Play[] = BASE.map((p) => ({ ...p, ...GUIDES[p.key]! }))
 
 export const playByKey = (key: string) => PLAYS.find((p) => p.key === key)
 

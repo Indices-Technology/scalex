@@ -54,6 +54,14 @@ is the value event, never clicks.
 
 ## 4. What people see
 
+Since G3: one app shell (`ops/app/components/sx/Shell.vue`, sidebar + business switcher) with
+`/growth` tabs Overview (value tiles, value per day, where it is stuck, "needs you", funnel bars
+per actor), Plays (stage picker, play cards, a drawer with the steps, who does each, a sample of
+the material and how it is measured), Approvals (post preview beside the editable caption),
+Experiments (before vs during bars), Playbook, Settings; and `/connect` (template → model editor
+→ API key status and code → live check of which steps receive events). Chart colors follow the
+dataviz reference palette (blue data, orange only for the constraint, always with a text label).
+
 `/growth` (Basic auth, same password as `/dashboard`): value tiles, **where it is stuck** in one
 sentence, the funnel per actor with the constraint row marked, the plays for it with a Start
 button, running and finished experiments, the cross-business playbook, and the "never counted"

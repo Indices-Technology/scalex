@@ -120,3 +120,22 @@ export async function loadValue(tenant: string, excluded: string[], valueEvent: 
   })
   return { count: r._count, sumMinor: r._sum.value ?? 0 }
 }
+
+/** The value event per UTC day over a window, every day present (zeros included). */
+export async function loadDaily(tenant: string, excluded: string[], valueEvent: string, since: Date, until: Date) {
+  // ponytail: rows pulled and bucketed here; a date_trunc GROUP BY once a window holds ~100k events.
+  const rows = await prisma.event.findMany({
+    where: { ...counted(tenant, excluded), name: valueEvent, at: { gte: since, lt: until } },
+    select: { at: true, value: true },
+  })
+  const days = new Map<string, { date: string; value: number; sumMinor: number }>()
+  for (let t = Date.UTC(since.getUTCFullYear(), since.getUTCMonth(), since.getUTCDate()); t < until.getTime(); t += 86_400_000) {
+    const date = new Date(t).toISOString().slice(0, 10)
+    days.set(date, { date, value: 0, sumMinor: 0 })
+  }
+  for (const r of rows) {
+    const d = days.get(r.at.toISOString().slice(0, 10))
+    if (d) (d.value++, (d.sumMinor += r.value ?? 0))
+  }
+  return [...days.values()]
+}

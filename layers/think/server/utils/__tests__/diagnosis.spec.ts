@@ -74,3 +74,14 @@ describe('playsFor', () => {
     expect(playsFor(c, 12, []).find((p) => p.key === 'paid-ads')!.allowed).toBe(true)
   })
 })
+
+describe('play guides', () => {
+  it('every play has steps and a material, with no em-dashes in the copy', async () => {
+    const { PLAYS } = await import('../plays')
+    for (const p of PLAYS) {
+      expect(p.steps?.length, p.key).toBeGreaterThan(0)
+      expect(p.material?.body, p.key).toBeTruthy()
+      expect(JSON.stringify([p.steps, p.material]), p.key).not.toMatch(/[—–]/)
+    }
+  })
+})

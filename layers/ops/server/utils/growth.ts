@@ -1,5 +1,5 @@
 import { prisma } from '~~/layers/core/server/utils/db'
-import { buildFunnel, loadBusiness, loadReaches, loadValue } from '~~/layers/outcomes/server/utils/funnel'
+import { buildFunnel, loadBusiness, loadDaily, loadReaches, loadValue } from '~~/layers/outcomes/server/utils/funnel'
 import { diagnose } from '~~/layers/think/server/utils/diagnosis'
 import { PLAYS, playsFor } from '~~/layers/think/server/utils/plays'
 import { experimentService } from '~~/layers/decide/server/services/experiment.service'
@@ -15,9 +15,10 @@ export async function buildGrowth(tenant: string, days = 28) {
   const rows = await loadReaches(tenant, business.excluded)
   const funnel = buildFunnel(business.model, rows, since, now)
   const diagnosis = diagnose(funnel)
-  const [value, week, experiments, actions, events, last] = await Promise.all([
+  const [value, week, daily, experiments, actions, events, last] = await Promise.all([
     loadValue(tenant, business.excluded, business.model.valueEvent, since, now),
     loadValue(tenant, business.excluded, business.model.valueEvent, new Date(now.getTime() - 7 * DAY), now),
+    loadDaily(tenant, business.excluded, business.model.valueEvent, since, now),
     experimentService.list(tenant, business.model, business.excluded, rows),
     actionService.list(tenant),
     prisma.event.count({ where: { tenant } }),
@@ -31,6 +32,7 @@ export async function buildGrowth(tenant: string, days = 28) {
     diagnosis,
     value,
     weeklyValue: week.count,
+    daily,
     plays: diagnosis.constraint ? playsFor(diagnosis.constraint, week.count, running) : [],
     // Every stage a person may choose to push instead of the constraint, with its plays.
     targets: business.model.actors.flatMap((a) =>

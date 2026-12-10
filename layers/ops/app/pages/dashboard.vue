@@ -43,6 +43,15 @@ const perDay = (v: number, days: number) => (days ? n(v / days, 1) : '–')
 
 <template>
   <main class="viz-root">
+    <nav class="pages" aria-label="ScaleX pages">
+      <NuxtLink to="/growth">Overview</NuxtLink>
+      <NuxtLink to="/growth?tab=plays">Plays</NuxtLink>
+      <NuxtLink to="/growth?tab=approvals">Approvals</NuxtLink>
+      <NuxtLink to="/growth?tab=experiments">Experiments</NuxtLink>
+      <NuxtLink to="/growth?tab=playbook">Playbook</NuxtLink>
+      <NuxtLink to="/connect">Connect a business</NuxtLink>
+      <span class="here" aria-current="page">Search and AI</span>
+    </nav>
     <header>
       <div>
         <h1>ScaleX</h1>
@@ -208,6 +217,10 @@ body { margin: 0; background: var(--surface); color: var(--text-primary); font: 
 </style>
 
 <style scoped>
+.pages { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.pages a, .pages .here { padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--text-secondary); text-decoration: none; }
+.pages a:hover { background: var(--surface-raised); color: var(--text-primary); }
+.pages .here { background: var(--surface-raised); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border); }
 main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
 header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
 h1 { margin: 0; font-size: 24px; }
