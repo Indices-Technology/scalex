@@ -136,7 +136,7 @@ export function nextStatus(current: LeadStatus, reported: LeadStatus): LeadStatu
  * How many leads reached each step, per group (batch or source). A lead at STORE_CREATED counts
  * for NEW, CONTACTED, SIGNED_UP and STORE_CREATED. NOT_INTERESTED leads count as contacted.
  */
-export function funnel(leads: { group: string; status: LeadStatus }[]): Record<string, Record<FunnelStatus | 'NOT_INTERESTED', number>> {
+export function leadFunnel(leads: { group: string; status: LeadStatus }[]): Record<string, Record<FunnelStatus | 'NOT_INTERESTED', number>> {
   const out: Record<string, Record<FunnelStatus | 'NOT_INTERESTED', number>> = {}
   for (const { group, status } of leads) {
     const row = (out[group] ??= Object.fromEntries([...FUNNEL, 'NOT_INTERESTED'].map((s) => [s, 0])) as Record<

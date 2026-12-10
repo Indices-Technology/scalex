@@ -6,7 +6,7 @@ import { parseCsv } from '../utils/csv'
 import {
   FUNNEL,
   dedupeKey,
-  funnel,
+  leadFunnel,
   nextStatus,
   scoreLead,
   targetsFromEnv,
@@ -100,8 +100,8 @@ export const leadService = {
     const leads = await prisma.lead.findMany({ where: { tenant }, select: { batch: true, source: true, status: true } })
     return {
       total: leads.length,
-      byBatch: funnel(leads.map((l) => ({ group: l.batch, status: l.status }))),
-      bySource: funnel(leads.map((l) => ({ group: l.source, status: l.status }))),
+      byBatch: leadFunnel(leads.map((l) => ({ group: l.batch, status: l.status }))),
+      bySource: leadFunnel(leads.map((l) => ({ group: l.source, status: l.status }))),
     }
   },
 }

@@ -30,6 +30,7 @@ records collected, reports written or clicks.
 
 | Doc | What it holds |
 |---|---|
+| `docs/DESIGN.md` | **Read first (2026-12-10).** The growth engine for any business: business model, events, funnel → constraint → plays → experiments → playbook. Supersedes the buyer-only Phase 1 framing |
 | `docs/PLAN.md` | Phases 0–4, tasks, exit tests, stop rules, unit economics, costs, Joshua's actions, risks |
 | `docs/ARCHITECTURE.md` | Layers, the chain of records, source adapter contract, KPIs, guardrails, what Joshua can see |
 | `docs/ENGINE.md` | The match loop, reach rule, data shapes, match score |
@@ -46,6 +47,8 @@ and wait for Joshua before starting the next.
 
 | Step | What | State |
 |---|---|---|
+| G1 | Growth engine core (docs/DESIGN.md §5.1): Business/Event/Experiment tables, /api/v1/business + events + growth, funnel, diagnosis, play library, experiments, playbook, /growth page; MarketX syncScalexEvents task | Built 2026-12-10, 56 tests pass, typecheck clean. Migration 20261210120000_growth_engine written NOT applied; MarketX task needs deploy + scheduler entry + one full backfill; excluded list awaiting Joshua |
+| G2 | Actions (docs/DESIGN.md §5.2): Action table in the same unapplied migration, draft social posts for a running experiment, approve/edit/reject on /growth, /api/v1/actions/claim + /:id/result; stage picker on /growth. MarketX: publishScalexActions task (own FB/IG pages, tracked link per Page) + visitor actor from bot-filtered link taps | Built 2026-12-10, tests + typecheck clean, not run against a database yet. MarketX scheduler entry `publishScalexActions` at `20 * * * *` |
 | 0.1 | Real purchase test on production (Joshua pays; Claude checks DB and logs) | Done 2026-10-29: Joshua made a real purchase after the fee change; Paystack flow works |
 | 0.2 | Check paid / failed / abandoned payments are told apart; team test orders excludable (read-only) | **Done 2026-10-29: gaps found.** 20 orders ever (6 paid+delivered, 12 FAILED, 2 UNPAID cancelled). FAILED mixes "provider declined" and "expired unpaid"; no reason recorded. OrderEvent incomplete before ~Oct (1 PAYMENT_CONFIRMED for 6 paid). No team flag. All 6 paid orders look like team (user_255745, makintechsubscriptio, opesko), awaiting Joshua's confirmation. Fix proposed: PAYMENT_FAILED OrderEvent with a reason (no migration); team list kept in ScaleX config |
 | 0.3 | Read-only audit of all published MarketX products (indexing, Merchant Center, price/unit/location/delivery, contradictory flags, filler descriptions, stock date) | **Done 2026-10-29.** 183 live products; 182 in Merchant feed, 183 in sitemap, so the shop window *exists*. The problem is what's in it: 100 titles are codes ("BA 455", all grandeur-store), ~126 filler descriptions, 85 with under 2 images. Supply is concentrated: grandeur-store 106, hadronpower 36 (team), hairhaven 28; ~100 products are abaya/gowns. Google acceptance and indexing are still unknown (need Merchant Center diagnostics + Search Console Pages). Per-product CSV was in the session scratchpad; rerun the audit to regenerate it |

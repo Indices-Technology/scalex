@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   dedupeKey,
-  funnel,
+  leadFunnel,
   nextStatus,
   normalizeInstagram,
   normalizePhone,
@@ -96,7 +96,7 @@ describe('nextStatus', () => {
 
 describe('funnel', () => {
   it('counts each lead at every step it passed, per group', () => {
-    const f = funnel([
+    const f = leadFunnel([
       { group: 'oct', status: 'STORE_CREATED' },
       { group: 'oct', status: 'NEW' },
       { group: 'oct', status: 'NOT_INTERESTED' },

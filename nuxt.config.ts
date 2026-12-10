@@ -22,7 +22,7 @@ export default defineNuxtConfig({
   nitro: { vercel: { functions: { maxDuration: 60 } } },
 
   routeRules: {
-    '/': { redirect: '/dashboard' },
+    '/': { redirect: '/growth' },
     '/**': {
       headers: {
         'x-content-type-options': 'nosniff',

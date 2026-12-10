@@ -136,3 +136,119 @@ enum OptimizationStatus {
   REJECTED
   SUPERSEDED
 }
+
+// ── Growth engine (docs/DESIGN.md) ────────────────────────────────────────────────────────────
+
+/// A business ScaleX grows, and how it grows: its actors, their stages, its value event.
+/// The business sends this itself (POST /api/v1/business), so onboarding needs no code here.
+model Business {
+  tenant    String   @id
+  name      String
+  /// BusinessModel (layers/core/server/utils/businessModel.ts), validated on every write.
+  model     Json
+  /// Actor refs that never count: the team's own and test accounts. Applied when reading, so
+  /// adding someone here corrects every past number at once.
+  excluded  String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Something one actor did in a business. Stages are reached by the first event of their name.
+model Event {
+  id         String   @id @default(uuid())
+  tenant     String
+  /// The business's own id for this event: sending it twice stores it once.
+  eventId    String
+  actorType  String
+  actorRef   String
+  name       String
+  at         DateTime
+  /// Minor units (kobo, cents), for value events.
+  value      Int?
+  /// The attribution code the actor arrived through (a share link, a campaign).
+  source     String?
+  /// Another actor who caused it, e.g. the buyer behind a seller's sale. An excluded causer
+  /// (a team member's test order) makes the event not count either.
+  causedBy   String?
+  props      Json     @default("{}")
+  receivedAt DateTime @default(now())
+
+  @@unique([tenant, eventId])
+  @@index([tenant, name, at])
+  @@index([tenant, source])
+}
+
+/// One run of a play against one step of one actor's funnel: the unit ScaleX learns from.
+model Experiment {
+  id          String             @id @default(uuid())
+  tenant      String
+  /// layers/think/server/utils/plays.ts
+  playKey     String
+  actorType   String
+  /// The stage the play should move actors INTO; the step is the stage before it → this one.
+  stage       String
+  hypothesis  String
+  /// Attribution codes whose events count as this experiment's own (links, campaign codes).
+  sources     String[]           @default([])
+  status      ExperimentStatus   @default(RUNNING)
+  startedAt   DateTime           @default(now())
+  endsAt      DateTime
+  /// The step over the same length of time before the start: { from, to, rate }.
+  baseline    Json
+  budgetMinor Int?
+  verdict     ExperimentVerdict?
+  /// What we learned, in a sentence. Feeds the playbook.
+  notes       String             @default("")
+  stoppedAt   DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([tenant, status])
+  @@index([playKey, verdict])
+}
+
+enum ExperimentStatus {
+  RUNNING
+  STOPPED
+}
+
+enum ExperimentVerdict {
+  WON
+  LOST
+  INCONCLUSIVE
+}
+
+/// One thing a play wants done (a post, a message), drafted by ScaleX, approved by a person,
+/// done by the business (it claims APPROVED actions over the API and reports back).
+model Action {
+  id           String       @id @default(uuid())
+  tenant       String
+  experimentId String
+  /// "post" today. The business decides what it can carry out.
+  kind         String
+  /// What to do, in the kind's shape (post: caption with {link}, hashtags, photo, product ref).
+  body         Json
+  /// What ScaleX gave the drafter, so an edited draft can be checked again.
+  input        Json
+  /// Why the draft can't go out as written (empty = passes every check).
+  problems     String[]     @default([])
+  status       ActionStatus @default(DRAFT)
+  /// The business's report: { sources, ref } when done, { error } when failed.
+  result       Json?
+  decidedAt    DateTime?
+  claimedAt    DateTime?
+  doneAt       DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([tenant, status])
+  @@index([experimentId])
+}
+
+enum ActionStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+  CLAIMED
+  DONE
+  FAILED
+}
