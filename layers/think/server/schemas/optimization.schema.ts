@@ -44,6 +44,8 @@ export const listSchema = z.object({
 
 /** What the client actually published, after the seller's edits. */
 export const appliedSchema = z.object({
+  /** A market reporting for one of its stores: that store's workspace. */
+  business: z.string().trim().min(1).max(60).optional(),
   productRef: ref.optional(),
   values: z
     .object({
@@ -55,3 +57,20 @@ export const appliedSchema = z.object({
 })
 
 export const rejectedSchema = z.object({ reason: z.string().trim().min(1).max(500) })
+
+/**
+ * POST /api/v1/webhooks, type `product.created` (docs/CONNECTORS.md): a market tells ScaleX a store
+ * published a product. `business` is the store's workspace; left out = the caller itself.
+ */
+export const productCreatedSchema = z.object({
+  id: z.string().trim().min(1).max(200),
+  type: z.literal('product.created'),
+  occurredAt: z.coerce.date(),
+  business: z.string().trim().min(1).max(60).optional(),
+  subject: z.object({ type: z.literal('product'), ref }),
+  data: z.object({
+    sellerRef: ref,
+    product: productSchema,
+    allowedCategories: z.array(z.string().trim().min(1).max(100)).min(1).max(500),
+  }),
+})

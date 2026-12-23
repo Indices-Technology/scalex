@@ -212,7 +212,7 @@ the build order), **Later** (agreed direction, no step yet), **Parked** (built o
 | Feature | State |
 |---|---|
 | Listing optimizer: buyer-word titles, descriptions, specs, tap-to-answer questions, measured demand terms | Live (MarketX web + mobile) |
-| Optimizer on `product.created`, at the store's autonomy level | Planned (U2) |
+| Optimizer on `product.created`, at the store's autonomy level | Built (U2b), not live |
 | Merge near-identical products into variants (always a suggestion) | Built (in proposals) |
 | Post writer with checks (real price only, no false promises) | Built |
 | News and occasions hooks for posts | Built |
@@ -254,7 +254,7 @@ the build order), **Later** (agreed direction, no step yet), **Parked** (built o
 | Feature | State |
 |---|---|
 | Workspaces, business profile, autonomy off/suggest/auto | Planned (U1) |
-| Market connector: store grant, signed webhooks, act through the market's API | Planned (U2) |
+| Market connector: store workspaces, events, `product.created` webhook (`docs/CONNECTORS.md`) | Built (U2a, U2b), not live. Seller Connect button with U7 |
 | Uncoupling (client names only in adapters) | Planned (U0) |
 | Eigen sign-in, teams, store-facing app | Planned (U7) |
 | MarketX app: Studio button, Grow screen, swipe approvals, push | With U4 and U7 |

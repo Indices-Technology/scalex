@@ -4,7 +4,9 @@ import { prisma } from '~~/layers/core/server/utils/db'
 import { AppError, notFound } from '~~/layers/core/server/types/errors'
 import type { CallContext } from '~~/layers/core/server/utils/modelGateway'
 import { checkProposal, proposeListing, type CatalogueProduct } from '../utils/listingProposal'
-import type { appliedSchema, createSchema, listSchema, productSchema } from '../schemas/optimization.schema'
+import type { appliedSchema, createSchema, listSchema, productCreatedSchema, productSchema } from '../schemas/optimization.schema'
+import { levelFor } from '~~/layers/core/server/utils/autonomy'
+import { listingDecision } from '../utils/listingDecision'
 
 /** What we keep as `input`: enough to re-run the same request later and compare prompt versions. */
 interface StoredInput {
@@ -84,6 +86,27 @@ export const optimizationService = {
       })
     })
     return view(row)
+  },
+
+  /**
+   * A store published a product (webhook `product.created`). At the store's listing autonomy, propose a
+   * better listing and tell the market what to do with it. A product with a proposal already, here or
+   * made in the market's own add-product flow, gets no second model call, so resending is free.
+   */
+  async onProductCreated(ctx: CallContext, body: z.infer<typeof productCreatedSchema>) {
+    const business = await prisma.business.findUnique({ where: { tenant: ctx.tenant }, select: { autonomy: true, parent: true } })
+    if (!business) throw notFound('Business')
+    const level = levelFor(business.autonomy, 'listing')
+    if (level === 'off') return { do: 'none' as const, why: 'listing changes are off for this store' }
+
+    const productRef = body.subject.ref
+    const seen = await prisma.optimization.findFirst({
+      where: { tenant: { in: [ctx.tenant, ...(business.parent ? [business.parent] : [])] }, productRef, status: { not: 'SUPERSEDED' } },
+      orderBy: { createdAt: 'desc' },
+    })
+    if (seen) return listingDecision(seen, level, false)
+    const made = await this.create(ctx, { sellerRef: body.data.sellerRef, productRef, product: body.data.product, allowedCategories: body.data.allowedCategories, answers: [] })
+    return listingDecision(made, level, true)
   },
 
   async list(tenant: string, q: z.infer<typeof listSchema>) {
