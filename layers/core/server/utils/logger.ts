@@ -1,5 +1,5 @@
 /**
- * Structured logger, same API as MarketX's (server/utils/logger.ts there).
+ * Structured logger.
  * Server auto-import: use `logger` anywhere on the server without importing it.
  *
  * Production → JSON lines. Development → readable lines.

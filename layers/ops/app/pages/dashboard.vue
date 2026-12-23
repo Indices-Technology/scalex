@@ -4,12 +4,24 @@ import type { Metrics } from '../../server/utils/metrics'
 useHead({ title: 'ScaleX dashboard', meta: [{ name: 'robots', content: 'noindex' }] })
 
 // Client-side only: the browser holds the Basic-auth sign-in, so it fetches with it.
-const { data, pending, error, refresh } = useFetch<{ data: Metrics }>('/api/ops/metrics', { server: false })
+// One business at a time (?b=tenant, the same switch as /growth); without it, the first business.
+const route = useRoute()
+const { data, pending, error, refresh } = useFetch<{ data: Metrics | null }>('/api/ops/metrics', {
+  server: false,
+  query: computed(() => (typeof route.query.b === 'string' ? { tenant: route.query.b } : {})),
+})
 const m = computed(() => data.value?.data)
 
 const n = (v: number | null | undefined, d = 0) =>
   v === null || v === undefined ? '–' : v.toLocaleString('en-GB', { maximumFractionDigits: d, minimumFractionDigits: d })
-const usd = (v: number) => `$${v.toFixed(2)}`
+const usd = (v: number) => `${v.toFixed(2)}`
+const pathOf = (url: string) => {
+  try {
+    return new URL(url).pathname
+  } catch {
+    return url
+  }
+}
 const fmtDate = (s: string) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 function sumRange(days: { date: string; clicks: number; impressions: number; position?: number }[], from: string, to: string) {
@@ -56,7 +68,7 @@ const perDay = (v: number, days: number) => (days ? n(v / days, 1) : '–')
       <div>
         <h1>ScaleX</h1>
         <p v-if="m" class="muted">
-          MarketX, {{ fmtDate(m.range.start) }} to {{ fmtDate(m.range.end) }}. Google data runs 2 to 3 days behind.
+          {{ m.business.name }}, {{ fmtDate(m.range.start) }} to {{ fmtDate(m.range.end) }}. Google data runs 2 to 3 days behind.
         </p>
       </div>
       <button type="button" :disabled="pending" @click="refresh()">{{ pending ? 'Loading…' : 'Refresh' }}</button>
@@ -168,7 +180,7 @@ const perDay = (v: number, days: number) => (days ? n(v / days, 1) : '–')
               <thead><tr><th>Page</th><th class="r">Clicks</th><th class="r">Impr.</th></tr></thead>
               <tbody>
                 <tr v-for="p in m.search.topPages" :key="p.key">
-                  <td class="url"><a :href="p.key" target="_blank" rel="noopener">{{ p.key.replace(/^https:\/\/(www\.)?marketx\.africa/, '') || '/' }}</a></td>
+                  <td class="url"><a :href="p.key" target="_blank" rel="noopener">{{ pathOf(p.key) }}</a></td>
                   <td class="r">{{ n(p.clicks) }}</td><td class="r">{{ n(p.impressions) }}</td>
                 </tr>
               </tbody>

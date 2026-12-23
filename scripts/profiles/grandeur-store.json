@@ -1,0 +1,77 @@
+{
+  "tenant": "marketx-grandeur-store",
+  "parent": "marketx",
+  "name": "Grandeur",
+  "model": {
+    "valueEvent": "order_paid",
+    "actors": [
+      {
+        "type": "customer",
+        "role": "demand",
+        "label": "Customers",
+        "stages": [
+          {
+            "name": "checkout_started",
+            "kind": "activate",
+            "label": "Started a checkout"
+          },
+          {
+            "name": "order_paid",
+            "kind": "value",
+            "label": "Paid an order",
+            "expect": 0.4
+          },
+          {
+            "name": "repeat_order",
+            "kind": "repeat",
+            "label": "Ordered again"
+          }
+        ]
+      },
+      {
+        "type": "viewer",
+        "role": "demand",
+        "label": "Product viewers",
+        "stages": [
+          {
+            "name": "product_viewed",
+            "kind": "visit",
+            "label": "Viewed a product"
+          }
+        ]
+      },
+      {
+        "type": "visitor",
+        "role": "demand",
+        "label": "Link visitors",
+        "stages": [
+          {
+            "name": "link_opened",
+            "kind": "visit",
+            "label": "Opened a link"
+          }
+        ]
+      }
+    ]
+  },
+  "profile": {
+    "about": "A women's fashion store in Ibadan selling abaya gowns, bubu and adire gowns, sold on MarketX, where buyers pay through escrow.",
+    "speaksAs": "Posts go out on Grandeur's own pages, in the shop's voice, never as MarketX.",
+    "voice": "Warm and confident, like a stylist who knows her fabrics. Plain Nigerian English; never force pidgin.",
+    "trust": "escrow on MarketX: the money is held until the buyer confirms delivery",
+    "country": "NG",
+    "currency": "NGN",
+    "rules": [
+      "Long loose gowns are called abaya gowns"
+    ],
+    "catalog": {
+      "adapter": "marketx",
+      "store": "grandeur-store"
+    }
+  },
+  "autonomy": {
+    "listing": "auto",
+    "post": "suggest",
+    "scenes": "suggest"
+  }
+}

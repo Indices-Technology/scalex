@@ -3,13 +3,13 @@ import type { H3Event } from 'h3'
 import { AppError } from '../types/errors'
 
 /**
- * Every API route is wrapped in this. It does MarketX's per-route try/catch once, in one place:
+ * Every API route is wrapped in this. It does the per-route try/catch once, in one place:
  *   1. errors already shaped for HTTP (createError) pass through untouched
  *   2. AppError → its status and message, plus { code, field } for the page
  *   3. ZodError → 400 with the first problem, in the words the schema gave it
  *   4. anything else is a bug → logged with the request id, generic 500 to the caller
  *
- * Successful responses are wrapped as { success: true, data } (MarketX's envelope).
+ * Successful responses are wrapped as { success: true, data }.
  */
 export function defineApiHandler<T>(handler: (event: H3Event) => Promise<T> | T) {
   return defineEventHandler(async (event) => {

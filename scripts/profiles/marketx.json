@@ -1,0 +1,15 @@
+{
+  "about": "A Nigerian marketplace where buyers pay through escrow: the money is held until they confirm delivery.",
+  "speaksAs": "Posts go out on MarketX's own Facebook page and Instagram, so they speak as MarketX, never as a person or as the seller.",
+  "voice": "Sound like a sharp Nigerian friend who knows where to buy things, not like an advert. Plain Nigerian English; a light touch of everyday expression is fine where it is natural; never force pidgin.",
+  "trust": "escrow: the money is held until the buyer confirms delivery",
+  "country": "NG",
+  "currency": "NGN",
+  "rules": [],
+  "catalog": { "adapter": "marketx" },
+  "search": {
+    "searchConsole": "sc-domain:marketx.africa",
+    "merchantCenter": "5842698553",
+    "watch": [{ "store": "grandeur-store", "label": "Grandeur: 105 titles rewritten (\"Abaya gown, …\")", "changedOn": "2026-11-12" }]
+  }
+}

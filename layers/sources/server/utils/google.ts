@@ -55,7 +55,7 @@ export async function googleJson<T = any>(scope: string, url: string, body?: unk
 
 export type SearchRow = { keys: string[]; clicks: number; impressions: number; ctr: number; position: number }
 
-/** Search Console Search Analytics for one property (e.g. "sc-domain:marketx.africa"). */
+/** Search Console Search Analytics for one property (e.g. "sc-domain:example.com"). */
 export const searchAnalytics = (site: string, body: object) =>
   googleJson<{ rows?: SearchRow[] }>(
     SCOPE.searchConsole,

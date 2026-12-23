@@ -9,11 +9,13 @@ import { prisma } from '~~/layers/core/server/utils/db'
 import { AppError, notFound } from '~~/layers/core/server/types/errors'
 import { fetchHeadlines } from '~~/layers/sources/server/utils/news'
 import { upcomingOccasions } from '~~/layers/sources/server/utils/occasions'
-import { storePhotoProducts } from '~~/layers/sources/server/utils/marketx'
+import { catalogFor } from '~~/layers/sources/server/adapters'
+import { readProfile, type BusinessProfile } from '~~/layers/core/server/utils/businessProfile'
+import { levelFor } from '~~/layers/core/server/utils/autonomy'
 import { checkPost, proposePost, type PostInput, type PostProposal } from '~~/layers/think/server/utils/postProposal'
 
-/** Plays ScaleX can draft for, and for which business: the post writer speaks as MarketX. */
-const DRAFTERS: Record<string, string[]> = { 'social-posts': ['marketx'] }
+/** Plays whose material ScaleX can write itself. */
+const DRAFTABLE = new Set(['social-posts'])
 
 export const draftSchema = z.object({
   experimentId: z.string().uuid(),
@@ -46,34 +48,53 @@ export interface PostBody extends PostProposal {
   productSlug: string
   imageUrl: string
   city: string
+  /** Set when ScaleX approved it on the business's "auto" setting, so no person did. */
+  approvedBy?: 'auto'
 }
 
 export const actionService = {
-  canDraft(tenant: string, playKey: string) {
-    return DRAFTERS[playKey]?.includes(tenant) ?? false
+  /**
+   * ScaleX can draft for a play when it writes that play's material, knows the business's voice and
+   * catalog, and the business has not turned posts off.
+   */
+  canDraft(profile: BusinessProfile | null, playKey: string, autonomy?: unknown) {
+    return DRAFTABLE.has(playKey) && levelFor(autonomy, 'post') !== 'off' && Boolean(profile && catalogFor(profile.catalog?.adapter))
   },
 
   async draftPosts(tenant: string, body: z.infer<typeof draftSchema>) {
-    const exp = await prisma.experiment.findFirst({ where: { id: body.experimentId, tenant } })
-    if (!exp) throw notFound('Experiment')
+    const [exp, business] = await Promise.all([
+      prisma.experiment.findFirst({ where: { id: body.experimentId, tenant } }),
+      prisma.business.findUnique({ where: { tenant }, select: { name: true, profile: true, autonomy: true } }),
+    ])
+    if (!exp || !business) throw notFound('Experiment')
     if (exp.status !== 'RUNNING') throw new AppError('NOT_RUNNING', 'That experiment has stopped', 409)
-    if (!this.canDraft(tenant, exp.playKey)) throw new AppError('NO_DRAFTER', 'ScaleX cannot draft for this play yet', 400)
+    const profile = readProfile(business.profile)
+    if (!profile || !this.canDraft(profile, exp.playKey, business.autonomy)) {
+      throw new AppError('NO_DRAFTER', 'ScaleX cannot draft for this play: it needs a business profile with a catalog, and posts not turned off', 400)
+    }
+    // On auto, a draft that passes every check is approved by ScaleX; one with problems still waits for a person.
+    const auto = levelFor(business.autonomy, 'post') === 'auto'
+    const catalog = catalogFor(profile.catalog?.adapter)!
 
     // Skip products already drafted for this city in this experiment, so a second run adds new ones.
     const earlier = await prisma.action.findMany({ where: { experimentId: exp.id }, select: { body: true } })
     const used = new Set(earlier.map((a) => `${(a.body as any)?.productRef}:${(a.body as any)?.city}`))
-    const pool = (await storePhotoProducts(body.store)).filter((p) => !used.has(`${p.ref}:${body.city}`))
+    const pool = (await catalog.photoProducts(body.store)).filter((p) => !used.has(`${p.ref}:${body.city}`))
     if (!pool.length) throw new AppError('NO_PRODUCTS', 'No products with photos left to post for that store and city', 400, 'store')
     // ponytail: random pick; rank by views/price/newness once there is a signal worth ranking on.
     const picks = pool.sort(() => Math.random() - 0.5).slice(0, body.count)
 
-    const headlines = (await fetchHeadlines(72).catch(() => [])).slice(0, 60)
-    const occasions = upcomingOccasions(new Date(), 45, body.city).map(({ name, note }) => ({ name, note }))
+    // ponytail: news feeds and the occasions calendar are Nigerian only; other countries get no hooks
+    // until they have their own lists.
+    const local = profile.country === 'NG'
+    const headlines = local ? (await fetchHeadlines(72).catch(() => [])).slice(0, 60) : []
+    const occasions = local ? upcomingOccasions(new Date(), 45, body.city).map(({ name, note }) => ({ name, note })) : []
     const delivery = body.delivery ?? `Delivery to ${body.city} is available; the fee shows at checkout.`
 
     const made = await Promise.all(
       picks.map(async (p) => {
         const input: PostInput = {
+          business: { name: business.name, profile },
           product: { ...p, shipsFrom: body.shipsFrom },
           city: body.city,
           delivery,
@@ -89,14 +110,17 @@ export const actionService = {
           imageUrl: p.imageUrls[post.photo] ?? p.imageUrls[0]!,
           city: body.city,
         }
+        const problems = checkPost(input, post)
+        const approved = auto && !problems.length
         return prisma.action.create({
           data: {
             tenant,
             experimentId: exp.id,
             kind: 'post',
-            body: actionBody as unknown as Prisma.InputJsonValue,
+            body: { ...actionBody, ...(approved && { approvedBy: 'auto' }) } as unknown as Prisma.InputJsonValue,
             input: input as unknown as Prisma.InputJsonValue,
-            problems: checkPost(input, post),
+            problems,
+            ...(approved && { status: 'APPROVED' as const, decidedAt: new Date() }),
           },
         })
       }),

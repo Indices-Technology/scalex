@@ -5,7 +5,7 @@ import type { Play, PlayOption } from '../../../think/server/utils/plays'
 useHead({ title: 'ScaleX', meta: [{ name: 'robots', content: 'noindex' }] })
 
 type Payload = {
-  businesses: { tenant: string; name: string }[]
+  businesses: { tenant: string; name: string; parent: string | null }[]
   growth: Growth | null
   playbook: { plays: Play[]; results: { playKey: string; playName: string; won: number; lost: number; inconclusive: number; lessons: string[] }[] }
 }
@@ -24,7 +24,8 @@ const go = (t: string) => router.push({ query: { ...route.query, tab: t } })
 
 const n = (v: number | null | undefined) => (v === null || v === undefined ? '-' : v.toLocaleString('en-GB'))
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '-' : `${(Math.round(v * 1000) / 10).toLocaleString('en-GB')}%`)
-const money = (minor: number) => '₦' + (minor / 100).toLocaleString('en-GB', { maximumFractionDigits: 0 })
+const money = (minor: number) =>
+  new Intl.NumberFormat('en', { style: 'currency', currency: g.value?.business.profile?.currency ?? 'NGN', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(minor / 100)
 const date = (s: string | Date) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const ago = (s: string | Date | null) => {
   if (!s) return 'never'
@@ -98,6 +99,8 @@ const playOf = (experimentId: string) => g.value?.experiments.find((e) => e.id =
 const drafting = ref<string | null>(null)
 const busy = ref(false)
 const draftForm = reactive({ store: '', city: '', shipsFrom: '', delivery: '', count: 2 })
+// A store's own workspace drafts for that store.
+watch(g, (v) => (draftForm.store ||= v?.business.profile?.catalog?.store ?? ''), { immediate: true })
 async function draft(experimentId: string) {
   busy.value = true
   const ok = await post('/api/ops/actions/draft', {
@@ -130,13 +133,73 @@ const excludedText = ref('')
 watch(g, (v) => (excludedText.value = v?.business.excluded.join('\n') ?? ''), { immediate: true })
 const saveExcluded = () => post('/api/ops/excluded', { excluded: excludedText.value.split(/\s+/).filter(Boolean) })
 
+// Profile: who the business is. Every writer reads it. The watched listing changes are kept as they are.
+const blankProfile = { about: '', speaksAs: '', voice: '', trust: '', country: '', currency: '', rules: '', adapter: '', store: '', searchConsole: '', merchantCenter: '' }
+const profileForm = reactive({ ...blankProfile })
+watch(
+  g,
+  (v) => {
+    const pr = v?.business.profile
+    Object.assign(profileForm, blankProfile, pr && {
+      about: pr.about,
+      speaksAs: pr.speaksAs,
+      voice: pr.voice,
+      trust: pr.trust ?? '',
+      country: pr.country,
+      currency: pr.currency,
+      rules: pr.rules.join('\n'),
+      adapter: pr.catalog?.adapter ?? '',
+      store: pr.catalog?.store ?? '',
+      searchConsole: pr.search?.searchConsole ?? '',
+      merchantCenter: pr.search?.merchantCenter ?? '',
+    })
+  },
+  { immediate: true },
+)
+const opt = (s: string) => s.trim() || undefined
+const saveProfile = () => {
+  const f = profileForm
+  const watchList = g.value?.business.profile?.search?.watch ?? []
+  return post('/api/ops/business/profile', {
+    profile: {
+      about: f.about,
+      speaksAs: f.speaksAs,
+      voice: f.voice,
+      trust: opt(f.trust),
+      country: f.country,
+      currency: f.currency,
+      rules: f.rules.split('\n').map((r) => r.trim()).filter(Boolean),
+      catalog: opt(f.adapter) && { adapter: f.adapter.trim(), store: opt(f.store) },
+      search: (opt(f.searchConsole) || opt(f.merchantCenter) || watchList.length) && {
+        searchConsole: opt(f.searchConsole),
+        merchantCenter: opt(f.merchantCenter),
+        watch: watchList,
+      },
+    },
+  })
+}
+
+// Autonomy: what ScaleX may do on its own.
+const KINDS = [
+  { key: 'listing', label: 'Listings', hint: 'Titles, descriptions and specs' },
+  { key: 'post', label: 'Posts', hint: 'Social posts for running plays' },
+  { key: 'scenes', label: 'Scenes', hint: 'Styled photos from Studio (coming)' },
+] as const
+const LEVELS = [
+  { key: 'off', label: 'Off' },
+  { key: 'suggest', label: 'Ask me first' },
+  { key: 'auto', label: 'Just do it' },
+] as const
+const setLevel = (kind: string, level: string) => post('/api/ops/business/autonomy', { autonomy: { [kind]: level } })
+const marketName = computed(() => p.value?.businesses.find((b) => b.tenant === g.value?.business.parent)?.name ?? g.value?.business.parent)
+
 const TITLES: Record<string, [string, string]> = {
   overview: ['Overview', 'Where the business stands and what to do next'],
   plays: ['Plays', 'Proven moves for the stage you want to grow'],
   approvals: ['Approvals', 'Nothing goes out until you approve it'],
   experiments: ['Experiments', 'Every play is a test against the days before it'],
   playbook: ['Playbook', 'What each play has done, across every business'],
-  settings: ['Settings', 'Who is never counted'],
+  settings: ['Settings', 'Who the business is, what ScaleX may do on its own, who is never counted'],
 }
 </script>
 
@@ -171,7 +234,7 @@ const TITLES: Record<string, [string, string]> = {
       </ol>
       <div class="row">
         <NuxtLink to="/connect" class="btn primary">Connect a business</NuxtLink>
-        <span class="faint">MarketX connects itself once its hourly sync runs.</span>
+        <span class="faint">Or connect from your own server: send the model and events to the API.</span>
       </div>
     </section>
 
@@ -431,6 +494,61 @@ const TITLES: Record<string, [string, string]> = {
 
       <!-- SETTINGS -->
       <div v-else class="grid">
+        <section v-if="g.business.parent || g.business.stores.length" class="panel grid">
+          <div class="grid" style="gap: 4px">
+            <h2>{{ g.business.parent ? 'Market' : 'Stores in this market' }}</h2>
+            <p v-if="g.business.parent" class="muted">Sells on {{ marketName }}. The market sees this store's numbers; the store sees only its own.</p>
+            <p v-else class="muted">Each store has its own workspace: its own funnel, plays and approvals.</p>
+          </div>
+          <div v-if="g.business.stores.length" class="chips">
+            <NuxtLink v-for="s in g.business.stores" :key="s.tenant" :to="{ path: '/growth', query: { b: s.tenant, tab: 'overview' } }" class="chip">{{ s.name }}</NuxtLink>
+          </div>
+        </section>
+
+        <section class="panel grid">
+          <div class="grid" style="gap: 4px">
+            <h2>What ScaleX may do on its own</h2>
+            <p class="muted">On "Just do it", anything that fails a check still waits for you. Merging products is always a suggestion.</p>
+          </div>
+          <div class="levels">
+            <div v-for="k in KINDS" :key="k.key" class="level">
+              <div><b>{{ k.label }}</b><p class="faint">{{ k.hint }}</p></div>
+              <div class="seg" role="radiogroup" :aria-label="k.label">
+                <button
+                  v-for="l in LEVELS"
+                  :key="l.key"
+                  type="button"
+                  role="radio"
+                  :aria-checked="g.business.autonomy[k.key] === l.key"
+                  :class="{ on: g.business.autonomy[k.key] === l.key }"
+                  @click="setLevel(k.key, l.key)"
+                >{{ l.label }}</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel grid">
+          <div class="grid" style="gap: 4px">
+            <h2>Profile</h2>
+            <p class="muted">Who the business is. Every post and listing ScaleX writes uses this, so nothing about the business is guessed.</p>
+          </div>
+          <div class="form">
+            <label class="field span">About<textarea v-model="profileForm.about" rows="2" maxlength="600" placeholder="What it sells, to whom, and why people buy from it" /></label>
+            <label class="field span">Where posts go out, and whose voice<input v-model="profileForm.speaksAs" maxlength="300" placeholder="Posts go out on our Facebook page, in the shop's voice"></label>
+            <label class="field span">How it sounds<textarea v-model="profileForm.voice" rows="2" maxlength="600" placeholder="Warm and short, plain English" /></label>
+            <label class="field span">Why it is safe to buy<input v-model="profileForm.trust" maxlength="200" placeholder="Optional, e.g. a warranty or escrow"></label>
+            <label class="field">Country<input v-model="profileForm.country" maxlength="2" placeholder="NG"></label>
+            <label class="field">Currency<input v-model="profileForm.currency" maxlength="3" placeholder="NGN"></label>
+            <label class="field">Catalog<input v-model="profileForm.adapter" maxlength="40" placeholder="Where products come from"></label>
+            <label class="field">Store on that market<input v-model="profileForm.store" maxlength="100" placeholder="Optional"></label>
+            <label class="field">Search Console property<input v-model="profileForm.searchConsole" maxlength="200" placeholder="sc-domain:example.com"></label>
+            <label class="field">Merchant Center id<input v-model="profileForm.merchantCenter" maxlength="40" placeholder="Optional"></label>
+            <label class="field span">Rules, one per line<textarea v-model="profileForm.rules" rows="3" placeholder="Things to always or never say" /></label>
+          </div>
+          <div class="row"><button type="button" class="btn primary" @click="saveProfile">Save profile</button><span class="faint">{{ g.business.profile ? 'Saved' : 'Not set yet: ScaleX cannot write for this business until it is' }}</span></div>
+        </section>
+
         <section class="panel grid">
           <div class="grid" style="gap: 4px">
             <h2>Never counted</h2>
@@ -486,6 +604,16 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .record b { color: var(--text-primary); font-size: 16px; }
 .lessons { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-secondary); font-size: 13px; }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.levels { display: grid; }
+.level { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.level:first-child { border-top: 0; padding-top: 0; }
+.level p { margin: 2px 0 0; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface-1); color: var(--text-secondary); padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border-strong); }
+.seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+a.chip { text-decoration: none; color: var(--text-primary); }
 td code { margin-right: 4px; }
 @media (max-width: 760px) {
   .approve, .exp-body { grid-template-columns: 1fr; }

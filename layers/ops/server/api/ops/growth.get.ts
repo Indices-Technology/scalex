@@ -11,7 +11,7 @@ const query = z.object({
 
 export default defineApiHandler(async (event) => {
   const q = query.parse(getQuery(event))
-  const businesses = await prisma.business.findMany({ select: { tenant: true, name: true }, orderBy: { createdAt: 'asc' } })
+  const businesses = await prisma.business.findMany({ select: { tenant: true, name: true, parent: true }, orderBy: { createdAt: 'asc' } })
   const tenant = q.tenant ?? businesses[0]?.tenant
   return {
     businesses,

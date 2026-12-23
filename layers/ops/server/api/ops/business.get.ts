@@ -9,7 +9,7 @@ const tenantNames = () =>
 
 export default defineApiHandler(async (event) => {
   const tenant = z.string().trim().max(60).optional().parse(getQuery(event).tenant || undefined)
-  const businesses = await prisma.business.findMany({ select: { tenant: true, name: true }, orderBy: { createdAt: 'asc' } })
+  const businesses = await prisma.business.findMany({ select: { tenant: true, name: true, parent: true }, orderBy: { createdAt: 'asc' } })
   if (!tenant) return { businesses, business: null, hasKey: false, received: [], recent: [] }
   const [business, byName, recent] = await Promise.all([
     prisma.business.findUnique({ where: { tenant }, select: { tenant: true, name: true, model: true, createdAt: true } }),

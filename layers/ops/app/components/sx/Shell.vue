@@ -2,7 +2,7 @@
 // The app frame for /growth and /connect: sidebar with the business switcher and sections,
 // a page header, and the shared design tokens (light and dark).
 const props = defineProps<{
-  businesses: { tenant: string; name: string }[]
+  businesses: { tenant: string; name: string; parent?: string | null }[]
   tenant?: string
   active: string
   badges?: Record<string, number>
@@ -19,6 +19,12 @@ const NAV = [
   { key: 'settings', label: 'Settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2' },
 ]
 const to = (tab: string) => ({ path: '/growth', query: { ...(props.tenant && { b: props.tenant }), tab } })
+// Markets with their stores grouped under them; businesses on their own stay single options.
+const tree = computed(() =>
+  props.businesses
+    .filter((b) => !b.parent)
+    .map((b) => ({ ...b, stores: props.businesses.filter((s) => s.parent === b.tenant) })),
+)
 const pick = (e: Event) => {
   const b = (e.target as HTMLSelectElement).value
   router.push({ path: route.path, query: { ...route.query, b } })
@@ -36,7 +42,13 @@ const pick = (e: Event) => {
       <label v-if="businesses.length" class="biz">
         <span class="cap">Business</span>
         <select :value="tenant" aria-label="Business" @change="pick">
-          <option v-for="b in businesses" :key="b.tenant" :value="b.tenant">{{ b.name }}</option>
+          <template v-for="b in tree" :key="b.tenant">
+            <optgroup v-if="b.stores.length" :label="b.name">
+              <option :value="b.tenant">{{ b.name }} (whole market)</option>
+              <option v-for="s in b.stores" :key="s.tenant" :value="s.tenant">{{ s.name }}</option>
+            </optgroup>
+            <option v-else :value="b.tenant">{{ b.name }}</option>
+          </template>
         </select>
       </label>
 

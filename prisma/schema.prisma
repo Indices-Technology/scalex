@@ -149,8 +149,18 @@ model Business {
   /// Actor refs that never count: the team's own and test accounts. Applied when reading, so
   /// adding someone here corrects every past number at once.
   excluded  String[] @default([])
+  /// Who the business is: BusinessProfile (layers/core/server/utils/businessProfile.ts). Null = not set.
+  profile   Json?
+  /// What ScaleX may do on its own, per action kind: Autonomy (layers/core/server/utils/autonomy.ts).
+  autonomy  Json     @default("{}")
+  /// The market this business sells in: a store's workspace sits under its market's (docs/PLAN.md §3).
+  parent    String?
+  market    Business?  @relation("Market", fields: [parent], references: [tenant], onDelete: SetNull, onUpdate: Cascade)
+  stores    Business[] @relation("Market")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([parent])
 }
 
 /// Something one actor did in a business. Stages are reached by the first event of their name.

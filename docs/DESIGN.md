@@ -1,6 +1,7 @@
 # ScaleX: a growth engine for any business
 
-**Written:** 2026-12-10 · Supersedes the buyer-only framing in `PLAN.md` Phase 1. `ARCHITECTURE.md`
+**Written:** 2026-12-10 · The engine spec. The product plan (workspaces, market connector, Studio,
+build order U0–U9) is `PLAN.md` (unified 2026-12-22); "MarketX only" below is a coupling U0 removes. `ARCHITECTURE.md`
 (layers, guardrails, "no black hole") still holds.
 
 ## The idea

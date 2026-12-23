@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '../../../core/server/utils/db'
 import { notFound } from '../../../core/server/types/errors'
 import { businessModelSchema, expectOf, type ActorRole, type BusinessModel, type StageKind } from '../../../core/server/utils/businessModel'
+import { readProfile } from '../../../core/server/utils/businessProfile'
 
 /** The first time one actor did one thing: all a funnel needs. */
 export interface FirstReach {
@@ -95,7 +96,15 @@ export const counted = (tenant: string, excluded: string[]): Prisma.EventWhereIn
 export async function loadBusiness(tenant: string) {
   const row = await prisma.business.findUnique({ where: { tenant } })
   if (!row) throw notFound('Business')
-  return { ...row, model: businessModelSchema.parse(row.model) }
+  // A store also leaves out its market's team and test accounts (a team buyer is a team buyer everywhere).
+  const market = row.parent ? await prisma.business.findUnique({ where: { tenant: row.parent }, select: { excluded: true } }) : null
+  return {
+    ...row,
+    ownExcluded: row.excluded,
+    excluded: [...new Set([...row.excluded, ...(market?.excluded ?? [])])],
+    model: businessModelSchema.parse(row.model),
+    profile: readProfile(row.profile),
+  }
 }
 
 /**

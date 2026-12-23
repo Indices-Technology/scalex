@@ -8,12 +8,14 @@
  * ponytail: targets and delivery lines hardcoded here; a Campaign table once the approval queue exists.
  */
 import 'dotenv/config'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { profileSchema } from '../layers/core/server/utils/businessProfile'
 import { fetchHeadlines } from '../layers/sources/server/utils/news'
 import { upcomingOccasions } from '../layers/sources/server/utils/occasions'
 import { checkPost, proposePost, type PostInput, type PostProposal } from '../layers/think/server/utils/postProposal'
 
 const MARKETX = 'https://marketx.africa'
+const business = { name: 'MarketX', profile: profileSchema.parse(JSON.parse(readFileSync('scripts/profiles/marketx.json', 'utf8'))) }
 
 type Target = { store: string; city: string; delivery: string; shipsFrom: string; slugs?: string[]; count: number }
 const TARGETS: Target[] = [
@@ -70,6 +72,7 @@ async function main() {
       used.add(slug)
       const p = await get<ApiProduct>(`/api/commerce/products/by-slug/${slug}`)
       const input: PostInput = {
+        business,
         product: {
           ref: String(p.id),
           title: p.title.trim(),

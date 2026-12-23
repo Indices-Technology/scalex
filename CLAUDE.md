@@ -5,22 +5,16 @@ and **which step we are on**. Details live in `docs/`; this file says how to use
 
 ## What ScaleX is
 
-ScaleX scales businesses. A seller lists a product and ScaleX gets it in front of people who
-already want it, so it sells without broad ads. Indices Technology builds it; **MarketX is the
-first tenant**, and MarketX is nearly empty (no organic sale yet, ~zero real GMV, almost all
-link clicks are bots), which is exactly why ScaleX exists.
-
-Two halves, one loop:
-
-- **Thinker**: understands products, finds and weighs demand, separates signal from noise,
-  keeps the evidence behind every conclusion.
-- **Doer**: acts on an approved match through a permitted channel, records what happened.
+**A growth service any business connects to** (`docs/PLAN.md` §1). The customer is a business:
+a store on MarketX, MarketX itself, a Shopify shop, a restaurant. **A market is a market**:
+MarketX is the first market ScaleX connects to and its test bed, never what ScaleX is designed
+around. Build every capability as sophisticated as any business needs; never shrink or veto one
+because MarketX's data is thin today. Stores and markets talk to ScaleX only through APIs
+(webhooks in, the market's API out, per-store grants).
 
 ```
-DEMAND ─┐
-        ├─▶ MATCH ─▶ DECIDE ─▶ ACT ─▶ OUTCOME ─▶ LEARN ─┐
-SUPPLY ─┘                                               │
-   ▲────────────────────────────────────────────────────┘
+CONNECT ─▶ KNOW ─▶ DIAGNOSE ─▶ PLAY ─▶ ACT ─▶ MEASURE ─▶ LEARN ─┐
+   ▲──────────────── playbook across all businesses ◀────────────┘
 ```
 
 Success is **completed sales traced to an experiment and compared with a baseline**. Not
@@ -30,13 +24,13 @@ records collected, reports written or clicks.
 
 | Doc | What it holds |
 |---|---|
-| `docs/DESIGN.md` | **Read first (2026-12-10).** The growth engine for any business: business model, events, funnel → constraint → plays → experiments → playbook. Supersedes the buyer-only Phase 1 framing |
-| `docs/PLAN.md` | Phases 0–4, tasks, exit tests, stop rules, unit economics, costs, Joshua's actions, risks |
+| `docs/PLAN.md` | **Read first (unified 2026-12-22).** What ScaleX is, workspaces and autonomy, the market connector, capabilities (optimizer, post writer, Studio, links, channels, campaigns), Eigen sign-in, what moves from MarketX, build order U0–U9, open decisions, where we stand |
+| `docs/DESIGN.md` | The engine spec: business model, events, funnel → constraint → plays → experiments → actions → playbook |
 | `docs/ARCHITECTURE.md` | Layers, the chain of records, source adapter contract, KPIs, guardrails, what Joshua can see |
 | `docs/ENGINE.md` | The match loop, reach rule, data shapes, match score |
 | `docs/SOURCES.md` | Every data source with terms checked 2026-10-28 and a verdict (Ready / Needs approval / Risky / No) |
 | `README.md` | Layer table, how to run the app, and the parked v0 leads loop (in `layers/act`) |
-| `../marketX/docs/SCALEX.md` | The older plan to move MarketX's growth code into ScaleX by strangler. Still valid for that move; not the current priority |
+| `../marketX/docs/SCALEX.md` | Superseded by `docs/PLAN.md` §6 (kept for its endpoint sketches) |
 
 If a doc and this file disagree, this file's **Current step** wins; fix the doc.
 
@@ -49,6 +43,9 @@ and wait for Joshua before starting the next.
 |---|---|---|
 | G1 | Growth engine core (docs/DESIGN.md §5.1): Business/Event/Experiment tables, /api/v1/business + events + growth, funnel, diagnosis, play library, experiments, playbook, /growth page; MarketX syncScalexEvents task | Built 2026-12-10, 56 tests pass, typecheck clean. Migration 20261210120000_growth_engine written NOT applied; MarketX task needs deploy + scheduler entry + one full backfill; excluded list awaiting Joshua |
 | G2 | Actions (docs/DESIGN.md §5.2): Action table in the same unapplied migration, draft social posts for a running experiment, approve/edit/reject on /growth, /api/v1/actions/claim + /:id/result; stage picker on /growth. MarketX: publishScalexActions task (own FB/IG pages, tracked link per Page) + visitor actor from bot-filtered link taps | Built 2026-12-10, tests + typecheck clean, not run against a database yet. MarketX scheduler entry `publishScalexActions` at `20 * * * *` |
+| U0 | Uncouple (docs/PLAN.md §7): business profile (`core/utils/businessProfile.ts`, saved inside Business.model under `profile`, no migration; PUT /api/v1/business/profile, POST /api/ops/business/profile; kept when the model is re-saved), catalog adapters (`sources/server/adapters/`, MarketX's reader moved to `adapters/marketx/catalog.ts`), post writer prompt built from the profile (post-proposal@2; price and phone checks work for any currency and country), drafting allowed when a business has a profile with a catalog (was a hardcoded tenant list), dashboard metrics per business from `profile.search`, `tests/clients.spec.ts` fails if a client name appears outside adapters | **Built 2026-12-22**, 60 tests + typecheck clean. Live needs: deploy, then save MarketX's profile (`scripts/profiles/marketx.json`) with Joshua's OK; until then /growth hides Draft posts and /dashboard shows "not set" for Search and Shopping |
+| U1 | Workspaces (docs/PLAN.md §7): Business gets `profile`, `autonomy` (off/suggest/auto per listing/post/scenes, `core/utils/autonomy.ts`) and `parent` (store workspace under its market, one level only, set by the team or a market connector, never the business's own API call). Migration `20261223120000_workspaces` (also moves a U0 profile out of `model`). Posts on auto: a draft passing every check is APPROVED with `approvedBy: 'auto'`, one with problems waits; posts off hides drafting. /growth Settings: profile editor, autonomy switches, market/stores panel; switcher groups stores under their market; value tiles use the profile's currency. POST /api/ops/business takes `parent`; POST /api/ops/business/autonomy. Grandeur workspace prepared in `scripts/profiles/grandeur-store.json` (tenant `marketx-grandeur-store`, listings auto) | **Built 2026-12-23**, 63 tests + typecheck clean, Settings screenshots checked light/dark/mobile with sample data. Live needs, in order: migration applied (direct URL) BEFORE deploy, deploy, save MarketX profile, create Grandeur workspace (both DB writes, Joshua's OK). Grandeur's funnel stays empty until U2 sends store events; its approved posts are not published until U2/U6 (MarketX's publisher claims only MarketX's own actions) |
+| U2a | Per-store events (first half of the market connector, docs/PLAN.md §3). ScaleX: a market acts for its own stores only (`intakeService.actingFor`, 403 otherwise); POST /api/v1/events takes `business`; GET /api/v1/stores lists a market's store workspaces (`ref` = store id on the market); PUT /api/v1/stores/:ref creates or updates one under the caller (can't take over a business that isn't already its store); store ids `<market>-<ref>` (`core/utils/storeTenant.ts`); a store's numbers also leave out its market's excluded list. MarketX: STORE_MODEL (customers checkout → paid → again from this store, product viewers, link visitors) and pure `storeEvents` (store's share of the basket, its own taps); `scalexSyncService.sync` sends MarketX's events then, for every store ScaleX lists, refreshes its model and sends its events (a failing store is logged and skipped); product views go to ScaleX as they happen for connected stores only (`scalexStoreViews.service.ts`, bot-filtered, one per phone+browser per product per day, salted hash) | **Built 2026-12-23**, ScaleX 65 tests + typecheck clean, MarketX storeEvents 6/6. Stores become "connected" by having a workspace (team creates it until the seller's Connect button in U2b). Live needs: U1 migration, both deploys, then create Grandeur's workspace; the next hourly sync backfills its last 3 days, or run the task with `{ "full": true }` for all history |
 | G3 | Interface (docs/DESIGN.md §4): app shell, tabs, funnel/compare charts, play drawer with steps + sample materials, post preview, /connect (templates, model editor, key status, code, live check), dashboard links; plays carry steps + material; daily value series | Built 2026-12-10, 57 tests + typecheck clean, screenshots checked light/dark/mobile with sample data |
 | 0.1 | Real purchase test on production (Joshua pays; Claude checks DB and logs) | Done 2026-10-29: Joshua made a real purchase after the fee change; Paystack flow works |
 | 0.2 | Check paid / failed / abandoned payments are told apart; team test orders excludable (read-only) | **Done 2026-10-29: gaps found.** 20 orders ever (6 paid+delivered, 12 FAILED, 2 UNPAID cancelled). FAILED mixes "provider declined" and "expired unpaid"; no reason recorded. OrderEvent incomplete before ~Oct (1 PAYMENT_CONFIRMED for 6 paid). No team flag. All 6 paid orders look like team (user_255745, makintechsubscriptio, opesko), awaiting Joshua's confirmation. Fix proposed: PAYMENT_FAILED OrderEvent with a reason (no migration); team list kept in ScaleX config |

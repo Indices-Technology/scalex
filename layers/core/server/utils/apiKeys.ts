@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 /**
- * Server-to-server auth (docs/SCALEX.md §4 in marketX): each tenant app holds one key.
- * SCALEX_API_KEYS = "marketx:<key>,other:<key>". Returns the tenant the key belongs to, or null.
+ * Server-to-server auth: each tenant app holds one key.
+ * SCALEX_API_KEYS = "shop-one:<key>,other:<key>". Returns the tenant the key belongs to, or null.
  *
  * Keys are compared as SHA-256 digests so every comparison is the same length and constant-time.
  */
