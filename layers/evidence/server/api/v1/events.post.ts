@@ -6,5 +6,5 @@ import { eventsSchema, intakeService } from '../../services/intake.service'
 
 export default defineApiHandler(async (event) => {
   const body = eventsSchema.parse(await readBody(event))
-  return intakeService.addEvents(await intakeService.actingFor(event.context.tenant, body.business), body)
+  return intakeService.addEvents(await intakeService.connectedFor(event.context.tenant, body.business), body)
 })

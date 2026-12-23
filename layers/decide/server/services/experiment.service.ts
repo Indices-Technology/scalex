@@ -132,10 +132,10 @@ export const experimentService = {
   },
 
   /** What every play has achieved, across every business: the playbook. Counts and lessons only. */
-  async playbook() {
+  async playbook(lessonsFrom?: string[]) {
     const done = await prisma.experiment.findMany({
       where: { status: 'STOPPED' },
-      select: { playKey: true, verdict: true, notes: true, stoppedAt: true },
+      select: { tenant: true, playKey: true, verdict: true, notes: true, stoppedAt: true },
       orderBy: { stoppedAt: 'desc' },
       take: 500,
     })
@@ -145,7 +145,7 @@ export const experimentService = {
       if (e.verdict === 'WON') p.won++
       else if (e.verdict === 'LOST') p.lost++
       else p.inconclusive++
-      if (p.lessons.length < 5) p.lessons.push(e.notes)
+      if (p.lessons.length < 5 && (!lessonsFrom || lessonsFrom.includes(e.tenant))) p.lessons.push(e.notes)
     }
     return [...by.values()].map((p) => ({ ...p, playName: playByKey(p.playKey)?.name ?? p.playKey }))
   },

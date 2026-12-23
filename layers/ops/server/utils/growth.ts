@@ -28,7 +28,7 @@ export async function buildGrowth(tenant: string, days = 28) {
   ])
   const running = experiments.filter((e) => e.status === 'RUNNING').map((e) => e.playKey)
   return {
-    business: { tenant, name: business.name, model: business.model, excluded: business.ownExcluded, profile: business.profile, autonomy: Object.fromEntries(ACTION_KINDS.map((k) => [k, levelFor(business.autonomy, k)])) as Record<ActionKind, AutonomyLevel>, parent: business.parent, stores },
+    business: { tenant, name: business.name, model: business.model, excluded: business.ownExcluded, profile: business.profile, autonomy: Object.fromEntries(ACTION_KINDS.map((k) => [k, levelFor(business.autonomy, k)])) as Record<ActionKind, AutonomyLevel>, parent: business.parent, connected: !business.disconnectedAt, stores },
     days,
     funnel,
     diagnosis,
@@ -53,6 +53,7 @@ export async function buildGrowth(tenant: string, days = 28) {
 
 export type Growth = Awaited<ReturnType<typeof buildGrowth>>
 
-export async function buildPlaybook() {
-  return { plays: PLAYS, results: await experimentService.playbook() }
+/** `lessonsFrom`: only these businesses' written notes (counts stay pooled). Left out = everyone's. */
+export async function buildPlaybook(lessonsFrom?: string[]) {
+  return { plays: PLAYS, results: await experimentService.playbook(lessonsFrom) }
 }

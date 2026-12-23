@@ -153,10 +153,14 @@ model Business {
   profile   Json?
   /// What ScaleX may do on its own, per action kind: Autonomy (layers/core/server/utils/autonomy.ts).
   autonomy  Json     @default("{}")
+  /// A store that turned ScaleX off (from its market or in ScaleX). Null = connected, the default.
+  /// While set, ScaleX takes no events, webhooks or optimizer requests for it.
+  disconnectedAt DateTime?
   /// The market this business sells in: a store's workspace sits under its market's (docs/PLAN.md §3).
   parent    String?
   market    Business?  @relation("Market", fields: [parent], references: [tenant], onDelete: SetNull, onUpdate: Cascade)
   stores    Business[] @relation("Market")
+  members   Member[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -261,4 +265,19 @@ enum ActionStatus {
   CLAIMED
   DONE
   FAILED
+}
+
+/// A person who can sign in to a business's workspace. `sub` is their Indices Account (Eigen) id.
+/// For a store, its market says who owns it (PUT /api/v1/stores/:ref `owners`); ScaleX trusts Eigen for
+/// who someone is and the market for which store is theirs.
+model Member {
+  tenant    String
+  sub       String
+  /// "owner" today.
+  role      String   @default("owner")
+  createdAt DateTime @default(now())
+  business  Business @relation(fields: [tenant], references: [tenant], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([tenant, sub])
+  @@index([sub])
 }

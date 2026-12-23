@@ -18,11 +18,22 @@ Replies are `{ success: true, data }` or `{ success: false, error: { code, messa
 | Call | What it does |
 |---|---|
 | `POST /business` | The market describes itself: `{ name, model, profile? }` |
-| `PUT /stores/:ref` | Create or update a store's workspace: `{ name, model, profile? }`. `ref` is the market's own id for the store (`[a-z0-9-]`); the workspace id is `<market>-<ref>`, at most 40 chars. Autonomy and the excluded list are set in ScaleX, never here |
-| `GET /stores` | The market's stores that have a workspace: `[{ tenant, name, ref }]`. A store without one is not connected; the market sends nothing for it |
+| `PUT /stores/:ref` | Create or update a store's workspace: `{ name, model, profile?, owners? }`. `owners` are the store owners' Indices Account ids (replaces the list when sent): they can sign in to ScaleX and run their store themselves. The market vouches for who owns its store; Eigen vouches for who is signing in. `ref` is the market's own id for the store (`[a-z0-9-]`); the workspace id is `<market>-<ref>`, at most 40 chars. Autonomy and the excluded list are set in ScaleX, never here |
+| `GET /stores` | The market's stores that have a workspace: `[{ tenant, name, ref, connected }]` |
+| `GET /stores/:ref` | One store's settings, which ScaleX holds: `{ tenant, name, connected, autonomy, owners }`. 404 = no workspace yet |
+| `PATCH /stores/:ref` | The seller's choices, passed on by the market: `{ connected?, autonomy? }`. The store owner can change the same in ScaleX |
 | `POST /events` | Funnel events, `{ business?, events: [...] }`. Ids are the market's own and stable, so resending a window is free |
 | `POST /webhooks` | Something happened on the market (below) |
+| `POST /optimizations` | Propose a better listing while the seller writes one: `{ business?, sellerRef, product, allowedCategories }`, billed to the store |
 | `POST /optimizations/:id/applied` | The market wrote a proposal: `{ business?, productRef?, values }`, what actually went live |
+
+## Stores are on by default
+
+Every improvement a store gets comes through ScaleX, and ScaleX holds its settings. A market makes a
+workspace for each store that sells (on, listings on "ask me first"), shows the seller ScaleX's
+settings before any suggestion, and passes their choices on. A store that turns ScaleX off
+(`connected: false`) gets `409 DISCONNECTED` on events, webhooks and optimizer calls until it turns
+it back on; its history stays.
 
 ## Webhooks
 

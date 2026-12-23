@@ -157,7 +157,7 @@ Each step ships on its own; stop, verify, report, wait for Joshua.
 | U4 | **Studio, product.** Scenes on `product.created` (at the store's autonomy), then FFmpeg vertical video and story packs, then image-to-video only if videos get shared |
 | U5 | **Links and attribution move** (§6) |
 | U6 | **Channels and publishing move.** FB and IG first |
-| U7 | **Eigen sign-in** and the store-facing app; MarketX "Grow" entry |
+| U7 | **Eigen sign-in** and the store-facing app; MarketX "Grow" entry. U7a store sign-in built 2026-12-23 (see CLAUDE.md) |
 | U8 | **Autonomy and learning.** Daily drafting for running experiments, suggested verdicts, next play from the playbook, pooled results across similar stores |
 | U9 | **Client two outside MarketX** (a Shopify store, Posta or Dasah), connected through the API only |
 

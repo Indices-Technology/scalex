@@ -7,6 +7,7 @@ useHead({ title: 'ScaleX', meta: [{ name: 'robots', content: 'noindex' }] })
 type Payload = {
   businesses: { tenant: string; name: string; parent: string | null }[]
   growth: Growth | null
+  team: boolean
   playbook: { plays: Play[]; results: { playKey: string; playName: string; won: number; lost: number; inconclusive: number; lessons: string[] }[] }
 }
 
@@ -15,7 +16,7 @@ const router = useRouter()
 const tab = computed(() => String(route.query.tab ?? 'overview'))
 const tenant = computed(() => (route.query.b ? String(route.query.b) : undefined))
 const days = ref(28)
-// Client-side only: the browser holds the Basic sign-in.
+// Client-side only: the browser holds the sign-in (team password or Indices Account session).
 const { data, pending, error, refresh } = useFetch<{ data: Payload }>('/api/ops/growth', { server: false, query: { tenant, days } })
 const p = computed(() => data.value?.data)
 const g = computed(() => p.value?.growth ?? null)
@@ -190,6 +191,7 @@ const LEVELS = [
   { key: 'suggest', label: 'Ask me first' },
   { key: 'auto', label: 'Just do it' },
 ] as const
+const setConnected = (connected: boolean) => post('/api/ops/business/connection', { connected })
 const setLevel = (kind: string, level: string) => post('/api/ops/business/autonomy', { autonomy: { [kind]: level } })
 const marketName = computed(() => p.value?.businesses.find((b) => b.tenant === g.value?.business.parent)?.name ?? g.value?.business.parent)
 
@@ -204,7 +206,7 @@ const TITLES: Record<string, [string, string]> = {
 </script>
 
 <template>
-  <SxShell :businesses="p?.businesses ?? []" :tenant="g?.business.tenant" :active="tab" :badges="{ approvals: drafts.length, experiments: due.length }">
+  <SxShell :businesses="p?.businesses ?? []" :tenant="g?.business.tenant" :team="p?.team" :active="tab" :badges="{ approvals: drafts.length, experiments: due.length }">
     <template #title>
       <h1>{{ TITLES[tab]?.[0] ?? 'Overview' }}</h1>
       <p class="muted">{{ g ? `${name} · ` : '' }}{{ TITLES[tab]?.[1] }}</p>
@@ -220,6 +222,14 @@ const TITLES: Record<string, [string, string]> = {
 
     <p v-if="error" class="panel err">Could not load: {{ error.message }}</p>
     <p v-else-if="!p" class="muted">Loading…</p>
+
+    <!-- A store owner with no workspace yet: it is made from their market -->
+    <section v-else-if="!g && !p.team" class="panel onboard">
+      <div class="grid" style="gap: 8px">
+        <h2>No store connected yet</h2>
+        <p class="muted">Open your store's settings on the market you sell on and choose Grow with ScaleX. Your store appears here right after.</p>
+      </div>
+    </section>
 
     <!-- No business yet: onboarding -->
     <section v-else-if="!g" class="panel onboard">
@@ -494,7 +504,7 @@ const TITLES: Record<string, [string, string]> = {
 
       <!-- SETTINGS -->
       <div v-else class="grid">
-        <section v-if="g.business.parent || g.business.stores.length" class="panel grid">
+        <section v-if="p.team && (g.business.parent || g.business.stores.length)" class="panel grid">
           <div class="grid" style="gap: 4px">
             <h2>{{ g.business.parent ? 'Market' : 'Stores in this market' }}</h2>
             <p v-if="g.business.parent" class="muted">Sells on {{ marketName }}. The market sees this store's numbers; the store sees only its own.</p>
@@ -503,6 +513,14 @@ const TITLES: Record<string, [string, string]> = {
           <div v-if="g.business.stores.length" class="chips">
             <NuxtLink v-for="s in g.business.stores" :key="s.tenant" :to="{ path: '/growth', query: { b: s.tenant, tab: 'overview' } }" class="chip">{{ s.name }}</NuxtLink>
           </div>
+        </section>
+
+        <section v-if="g.business.parent" class="panel row spread">
+          <div class="grid" style="gap: 4px">
+            <h2>ScaleX for this store</h2>
+            <p class="muted">{{ g.business.connected ? 'On. ScaleX suggests better listings, follows your numbers and runs the plays you start.' : 'Off. ScaleX does nothing for this store and takes in nothing new. Your history stays.' }}</p>
+          </div>
+          <button type="button" class="btn" :class="{ primary: !g.business.connected }" @click="setConnected(!g.business.connected)">{{ g.business.connected ? 'Turn off' : 'Turn on' }}</button>
         </section>
 
         <section class="panel grid">
@@ -549,7 +567,7 @@ const TITLES: Record<string, [string, string]> = {
           <div class="row"><button type="button" class="btn primary" @click="saveProfile">Save profile</button><span class="faint">{{ g.business.profile ? 'Saved' : 'Not set yet: ScaleX cannot write for this business until it is' }}</span></div>
         </section>
 
-        <section class="panel grid">
+        <section v-if="p.team" class="panel grid">
           <div class="grid" style="gap: 4px">
             <h2>Never counted</h2>
             <p class="muted">Team and test accounts, one id per line. Their events, and events they cause (a test order's sale), are left out of every number, past and future.</p>
@@ -557,7 +575,7 @@ const TITLES: Record<string, [string, string]> = {
           <textarea v-model="excludedText" rows="10" aria-label="Excluded ids" class="mono" />
           <div class="row"><button type="button" class="btn primary" @click="saveExcluded">Save</button><span class="faint">{{ g.business.excluded.length }} ids saved</span></div>
         </section>
-        <section class="panel row spread">
+        <section v-if="p.team" class="panel row spread">
           <div class="grid" style="gap: 4px"><h2>Business model and connection</h2><p class="muted">Edit who you serve, the stages, and check incoming events.</p></div>
           <NuxtLink :to="{ path: '/connect', query: { b: g.business.tenant } }" class="btn">Open Connect</NuxtLink>
         </section>

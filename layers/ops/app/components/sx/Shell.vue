@@ -6,6 +6,8 @@ const props = defineProps<{
   tenant?: string
   active: string
   badges?: Record<string, number>
+  /** False for a store owner signed in with their Indices Account: no team-only links. */
+  team?: boolean
 }>()
 
 const route = useRoute()
@@ -22,12 +24,17 @@ const to = (tab: string) => ({ path: '/growth', query: { ...(props.tenant && { b
 // Markets with their stores grouped under them; businesses on their own stay single options.
 const tree = computed(() =>
   props.businesses
-    .filter((b) => !b.parent)
+    // A store owner sees only their store, so its market may not be in the list: then it stands alone.
+    .filter((b) => !b.parent || !props.businesses.some((m) => m.tenant === b.parent))
     .map((b) => ({ ...b, stores: props.businesses.filter((s) => s.parent === b.tenant) })),
 )
 const pick = (e: Event) => {
   const b = (e.target as HTMLSelectElement).value
   router.push({ path: route.path, query: { ...route.query, b } })
+}
+const signOut = async () => {
+  await $fetch('/api/auth/signout', { method: 'POST', body: {} })
+  await navigateTo('/signin')
 }
 </script>
 
@@ -61,11 +68,15 @@ const pick = (e: Event) => {
       </nav>
 
       <div class="foot">
-        <NuxtLink :to="{ path: '/connect', query: tenant ? { b: tenant } : {} }" class="nav" :class="{ on: active === 'connect' }">
+        <button v-if="team === false" type="button" class="nav" @click="signOut">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg>
+          <span>Sign out</span>
+        </button>
+        <NuxtLink v-if="team !== false" :to="{ path: '/connect', query: tenant ? { b: tenant } : {} }" class="nav" :class="{ on: active === 'connect' }">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" /></svg>
           <span>Connect a business</span>
         </NuxtLink>
-        <NuxtLink to="/dashboard" class="nav">
+        <NuxtLink v-if="team !== false" to="/dashboard" class="nav">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4" /></svg>
           <span>Search and AI</span>
         </NuxtLink>
@@ -178,6 +189,7 @@ nav { display: grid; gap: 2px; }
 .nav.on { background: var(--surface-1); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border); }
 .nav svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .count { margin-left: auto; min-width: 20px; text-align: center; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: var(--emphasis); color: #fff; }
+button.nav { background: none; border: 0; font: inherit; cursor: pointer; text-align: left; }
 .foot { margin-top: auto; display: grid; gap: 2px; border-top: 1px solid var(--border); padding-top: 12px; }
 .main { min-width: 0; padding: 28px 32px 64px; max-width: 1240px; box-sizing: border-box; width: 100%; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }

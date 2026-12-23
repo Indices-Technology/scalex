@@ -23,6 +23,8 @@ const answer = z.object({ question: z.string().max(200), answer: z.string().max(
  */
 export const createSchema = z
   .object({
+    /** A market asking for one of its stores: that store's workspace (billed there, refused if it turned ScaleX off). */
+    business: z.string().trim().min(1).max(60).optional(),
     sellerRef: ref,
     productRef: ref.optional(),
     parentId: z.string().uuid().optional(),

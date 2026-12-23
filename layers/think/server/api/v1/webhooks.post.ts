@@ -11,6 +11,6 @@ export default defineApiHandler(async (event) => {
   const raw = await readBody(event)
   if (raw?.type !== 'product.created') return { handled: false }
   const body = productCreatedSchema.parse(raw)
-  const tenant = await intakeService.actingFor(event.context.tenant, body.business)
+  const tenant = await intakeService.connectedFor(event.context.tenant, body.business)
   return optimizationService.onProductCreated({ tenant, requestId: event.context.requestId }, body)
 })
