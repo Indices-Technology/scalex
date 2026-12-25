@@ -13,6 +13,8 @@ export interface CatalogProduct {
   price: number
   currency: string
   storeName: string
+  /** The public product page, where a tracked link sends people. */
+  url: string
   /** JPEG stills (Meta takes JPEG only), first three photos. */
   imageUrls: string[]
 }

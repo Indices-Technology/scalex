@@ -13,7 +13,13 @@ type Payload = {
 
 const route = useRoute()
 const router = useRouter()
-const tab = computed(() => String(route.query.tab ?? 'overview'))
+// A store owner sees three things: how it's going, posts to approve, settings. Plays, experiments and the
+// playbook are the team's engine room (docs/STRATEGY.md §3).
+const TEAM_ONLY = ['plays', 'experiments', 'playbook']
+const tab = computed(() => {
+  const t = String(route.query.tab ?? 'overview')
+  return p.value && !p.value.team && TEAM_ONLY.includes(t) ? 'overview' : t
+})
 const tenant = computed(() => (route.query.b ? String(route.query.b) : undefined))
 const days = ref(28)
 // Client-side only: the browser holds the sign-in (team password or Indices Account session).
@@ -120,7 +126,22 @@ async function draft(experimentId: string) {
 }
 const captions = reactive<Record<string, string>>({})
 watch(drafts, (list) => list.forEach((a) => (captions[a.id] ??= postOf(a).caption)), { immediate: true })
-const decide = (id: string, approve: boolean) => post(`/api/ops/actions/${id}/decide`, { approve, ...(approve && { caption: captions[id] }) })
+const deciding = ref('')
+async function decide(id: string, approve: boolean) {
+  // With socials connected, approving posts right away (Instagram can take half a minute).
+  deciding.value = approve && socials.value.length ? id : ''
+  await post(`/api/ops/actions/${id}/decide`, { approve, ...(approve && { caption: captions[id] }) })
+  deciding.value = ''
+}
+
+// Socials ScaleX posts to itself.
+const socials = computed(() => g.value?.socials.channels ?? [])
+const socialNote = computed(() => (route.query.social ? String(route.query.social) : ''))
+const PLATFORM: Record<string, string> = { facebook: 'Facebook Page', instagram: 'Instagram' }
+const connectFacebook = () => {
+  window.location.href = `/api/ops/channels/facebook/start?tenant=${encodeURIComponent(g.value!.business.tenant)}`
+}
+const removeChannel = (id: string) => post('/api/ops/channels/remove', { id })
 const STATUS: Record<string, { text: string; cls: string }> = {
   APPROVED: { text: 'Waiting to post', cls: '' },
   CLAIMED: { text: 'Posting', cls: '' },
@@ -184,7 +205,6 @@ const saveProfile = () => {
 const KINDS = [
   { key: 'listing', label: 'Listings', hint: 'Titles, descriptions and specs' },
   { key: 'post', label: 'Posts', hint: 'Social posts for running plays' },
-  { key: 'scenes', label: 'Scenes', hint: 'Styled photos from Studio (coming)' },
 ] as const
 const LEVELS = [
   { key: 'off', label: 'Off' },
@@ -212,7 +232,7 @@ const TITLES: Record<string, [string, string]> = {
       <p class="muted">{{ g ? `${name} · ` : '' }}{{ TITLES[tab]?.[1] }}</p>
     </template>
     <template #actions>
-      <select v-if="g && (tab === 'overview' || tab === 'experiments')" v-model.number="days" aria-label="Window">
+      <select v-if="g && p?.team && (tab === 'overview' || tab === 'experiments')" v-model.number="days" aria-label="Window">
         <option :value="7">Last 7 days</option>
         <option :value="28">Last 28 days</option>
         <option :value="90">Last 90 days</option>
@@ -257,7 +277,7 @@ const TITLES: Record<string, [string, string]> = {
           <div class="kpi"><span class="k">{{ valueLabel }}</span><span class="v">{{ n(g.value.count) }}</span><span class="faint">last {{ g.days }} days</span></div>
           <div class="kpi"><span class="k">Value</span><span class="v">{{ money(g.value.sumMinor) }}</span><span class="faint">last {{ g.days }} days</span></div>
           <div class="kpi"><span class="k">This week</span><span class="v">{{ n(g.weeklyValue) }}</span><span class="faint">{{ valueLabel.toLowerCase() }}, 7 days</span></div>
-          <div class="kpi"><span class="k">Events received</span><span class="v">{{ n(g.feed.events) }}</span><span class="faint">last {{ ago(g.feed.lastReceivedAt) }}</span></div>
+          <div v-if="p.team" class="kpi"><span class="k">Events received</span><span class="v">{{ n(g.feed.events) }}</span><span class="faint">last {{ ago(g.feed.lastReceivedAt) }}</span></div>
         </section>
 
         <section class="panel stuck">
@@ -266,19 +286,19 @@ const TITLES: Record<string, [string, string]> = {
             <p v-if="g.diagnosis.constraint" class="headline">{{ g.diagnosis.constraint.sentence }}</p>
             <p v-else class="headline">Every funnel is at or above its healthy rate. Pick the next stage to push.</p>
           </div>
-          <div class="row">
+          <div v-if="p.team" class="row">
             <button type="button" class="btn primary" @click="go('plays')">See plays for this</button>
           </div>
         </section>
 
-        <section v-if="drafts.length || due.length" class="panel">
+        <section v-if="drafts.length || (p.team && due.length)" class="panel">
           <div class="panel-head"><h2>Needs you</h2></div>
           <ul class="todo">
             <li v-if="drafts.length">
               <span>{{ drafts.length }} {{ drafts.length === 1 ? 'post is' : 'posts are' }} waiting for approval</span>
               <button type="button" class="btn sm" @click="go('approvals')">Review</button>
             </li>
-            <li v-for="e in due" :key="e.id">
+            <li v-for="e in p.team ? due : []" :key="e.id">
               <span>{{ e.playName }} has run its course. Decide if it worked.</span>
               <button type="button" class="btn sm" @click="go('experiments')">Decide</button>
             </li>
@@ -348,8 +368,9 @@ const TITLES: Record<string, [string, string]> = {
       <div v-else-if="tab === 'approvals'" class="grid">
         <section v-if="!drafts.length" class="panel empty">
           <b>Nothing waiting</b>
-          Start a "Timely social posts" experiment, then press Draft posts on it.
-          <div class="row" style="justify-content: center; margin-top: 12px">
+          <template v-if="p.team">Start a "Timely social posts" experiment, then press Draft posts on it.</template>
+          <template v-else>New posts for your products show up here for you to approve.</template>
+          <div v-if="p.team" class="row" style="justify-content: center; margin-top: 12px">
             <button type="button" class="btn" @click="go('experiments')">Go to experiments</button>
           </div>
         </section>
@@ -368,14 +389,14 @@ const TITLES: Record<string, [string, string]> = {
             <p v-if="a.problems.length" class="note bad">Fix before approving: {{ a.problems.join('; ') }}</p>
             <p v-else class="faint">Passes every check: real price, no delivery promise, no discount or scarcity claims.</p>
             <div class="row">
-              <button type="button" class="btn primary" @click="decide(a.id, true)">Approve</button>
+              <button type="button" class="btn primary" :disabled="!!deciding" @click="decide(a.id, true)">{{ deciding === a.id ? 'Posting…' : 'Approve' }}</button>
               <button type="button" class="btn ghost" @click="decide(a.id, false)">Reject</button>
             </div>
           </div>
         </article>
 
         <section v-if="sent.length" class="panel">
-          <div class="panel-head"><h2>History</h2><span class="faint">Approved posts go out within the hour</span></div>
+          <div class="panel-head"><h2>History</h2><span class="faint">{{ socials.length ? 'Approved posts go out straight away' : 'Approved posts go out within the hour' }}</span></div>
           <div class="scroll">
             <table>
               <thead><tr><th>Post</th><th>For</th><th>Status</th><th>Link codes</th><th>Date</th></tr></thead>
@@ -524,6 +545,28 @@ const TITLES: Record<string, [string, string]> = {
         </section>
 
         <section class="panel grid">
+          <div class="row spread">
+            <div class="grid" style="gap: 4px">
+              <h2>Your socials</h2>
+              <p class="muted">{{ socials.length ? 'Approved posts go to every account here, each with its own tracked link.' : 'Connect your Facebook Page and the Instagram account linked to it. Approved posts then go out from ScaleX.' }}</p>
+            </div>
+            <button v-if="g.socials.canConnect" type="button" class="btn" :class="{ primary: !socials.length }" @click="connectFacebook">{{ socials.length ? 'Connect again' : 'Connect Facebook and Instagram' }}</button>
+            <span v-else class="faint">Connecting is not set up yet</span>
+          </div>
+          <p v-if="socialNote" class="muted">{{ socialNote }}</p>
+          <table v-if="socials.length">
+            <tbody>
+              <tr v-for="c in socials" :key="c.id">
+                <td>{{ c.name }}</td>
+                <td class="faint">{{ PLATFORM[c.platform] ?? c.platform }}</td>
+                <td><span class="badge" :class="c.brokenAt ? 'bad' : 'good'">{{ c.brokenAt ? (c.error ?? 'Reconnect') : 'Working' }}</span></td>
+                <td><button type="button" class="btn ghost" @click="removeChannel(c.id)">Remove</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="panel grid">
           <div class="grid" style="gap: 4px">
             <h2>What ScaleX may do on its own</h2>
             <p class="muted">On "Just do it", anything that fails a check still waits for you. Merging products is always a suggestion.</p>
@@ -558,10 +601,10 @@ const TITLES: Record<string, [string, string]> = {
             <label class="field span">Why it is safe to buy<input v-model="profileForm.trust" maxlength="200" placeholder="Optional, e.g. a warranty or escrow"></label>
             <label class="field">Country<input v-model="profileForm.country" maxlength="2" placeholder="NG"></label>
             <label class="field">Currency<input v-model="profileForm.currency" maxlength="3" placeholder="NGN"></label>
-            <label class="field">Catalog<input v-model="profileForm.adapter" maxlength="40" placeholder="Where products come from"></label>
-            <label class="field">Store on that market<input v-model="profileForm.store" maxlength="100" placeholder="Optional"></label>
-            <label class="field">Search Console property<input v-model="profileForm.searchConsole" maxlength="200" placeholder="sc-domain:example.com"></label>
-            <label class="field">Merchant Center id<input v-model="profileForm.merchantCenter" maxlength="40" placeholder="Optional"></label>
+            <label v-if="p.team" class="field">Catalog<input v-model="profileForm.adapter" maxlength="40" placeholder="Where products come from"></label>
+            <label v-if="p.team" class="field">Store on that market<input v-model="profileForm.store" maxlength="100" placeholder="Optional"></label>
+            <label v-if="p.team" class="field">Search Console property<input v-model="profileForm.searchConsole" maxlength="200" placeholder="sc-domain:example.com"></label>
+            <label v-if="p.team" class="field">Merchant Center id<input v-model="profileForm.merchantCenter" maxlength="40" placeholder="Optional"></label>
             <label class="field span">Rules, one per line<textarea v-model="profileForm.rules" rows="3" placeholder="Things to always or never say" /></label>
           </div>
           <div class="row"><button type="button" class="btn primary" @click="saveProfile">Save profile</button><span class="faint">{{ g.business.profile ? 'Saved' : 'Not set yet: ScaleX cannot write for this business until it is' }}</span></div>
@@ -633,7 +676,23 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 a.chip { text-decoration: none; color: var(--text-primary); }
 td code { margin-right: 4px; }
+.cards { grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
 @media (max-width: 760px) {
   .approve, .exp-body { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi { padding: 12px 14px; box-shadow: none; }
+  .v { font-size: 24px; }
+  .headline { font-size: 16px; }
+  .play { box-shadow: none; padding: 16px; }
+  .play .btn { justify-self: stretch; }
+  /* A setting and its control stack, the control full width. */
+  .level { display: grid; gap: 8px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  .form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg button { padding: 10px 6px; }
+  .spread > .btn:last-child { flex: 1 1 100%; }
+  .todo li { flex-wrap: wrap; }
+  .facts { grid-template-columns: 1fr; gap: 0 0; }
+  .facts dd { margin-bottom: 8px; }
 }
 </style>

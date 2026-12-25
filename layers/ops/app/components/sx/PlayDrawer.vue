@@ -101,5 +101,5 @@ dd { margin: 0; }
 .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .span { grid-column: 1 / -1; }
 .notice { background: var(--warn-soft); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
-@media (max-width: 520px) { .form { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .form { grid-template-columns: 1fr; } .drawer { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); border-left: 0; gap: 20px; } }
 </style>

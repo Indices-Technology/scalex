@@ -1,7 +1,8 @@
 /**
  * Actions: what a running play wants done, one at a time. ScaleX drafts, a person approves on
  * /growth, the business claims APPROVED actions over the API, carries them out on its own
- * accounts and reports back the attribution codes it used. Nothing here posts anywhere.
+ * accounts and reports back the attribution codes it used. A business that connected its own
+ * socials to ScaleX has them posted by channel.service.ts instead.
  */
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
@@ -150,10 +151,12 @@ export const actionService = {
     })
   },
 
-  /** The business takes approved actions to carry out. Each is handed out once. */
-  async claim(tenant: string, body: z.infer<typeof claimSchema>) {
+  /** The business (or ScaleX's own publisher, naming one `id`) takes approved actions to carry out. Each is handed out once. */
+  async claim(tenant: string, body: z.infer<typeof claimSchema>, id?: string) {
+    // A business that connected its socials to ScaleX has its posts posted by ScaleX, never twice.
+    if (!id && body.kind === 'post' && (await prisma.channel.count({ where: { tenant } }))) return []
     const ready = await prisma.action.findMany({
-      where: { tenant, kind: body.kind, status: 'APPROVED' },
+      where: { tenant, kind: body.kind, status: 'APPROVED', ...(id && { id }) },
       orderBy: { decidedAt: 'asc' },
       take: body.limit,
     })

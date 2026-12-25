@@ -11,7 +11,7 @@ datasource db {
 
 /// A business we might bring onto a tenant's platform. v0: prospective MarketX sellers.
 model Lead {
-  id         String     @id @default(uuid())
+  id         String      @id @default(uuid())
   tenant     String
   /// The import it came in with ("oct-balogun-walk"), so results compare batch to batch.
   batch      String
@@ -24,16 +24,16 @@ model Lead {
   instagram  String?
   city       String?
   category   String?
-  notes      String     @default("")
+  notes      String      @default("")
   /// Ranking at import time (leadRules.scoreLead). Higher = contact first.
   score      Int
   /// Goes in the lead's personal sign-up link. The tenant reports progress against it.
-  inviteCode String     @unique
+  inviteCode String      @unique
   /// The same business imported twice collapses onto one row (leadRules.dedupeKey).
   dedupeKey  String
-  status     LeadStatus @default(NEW)
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+  status     LeadStatus  @default(NEW)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
   events     LeadEvent[]
 
   @@unique([tenant, dedupeKey])
@@ -142,27 +142,28 @@ enum OptimizationStatus {
 /// A business ScaleX grows, and how it grows: its actors, their stages, its value event.
 /// The business sends this itself (POST /api/v1/business), so onboarding needs no code here.
 model Business {
-  tenant    String   @id
-  name      String
+  tenant         String     @id
+  name           String
   /// BusinessModel (layers/core/server/utils/businessModel.ts), validated on every write.
-  model     Json
+  model          Json
   /// Actor refs that never count: the team's own and test accounts. Applied when reading, so
   /// adding someone here corrects every past number at once.
-  excluded  String[] @default([])
+  excluded       String[]   @default([])
   /// Who the business is: BusinessProfile (layers/core/server/utils/businessProfile.ts). Null = not set.
-  profile   Json?
+  profile        Json?
   /// What ScaleX may do on its own, per action kind: Autonomy (layers/core/server/utils/autonomy.ts).
-  autonomy  Json     @default("{}")
+  autonomy       Json       @default("{}")
   /// A store that turned ScaleX off (from its market or in ScaleX). Null = connected, the default.
   /// While set, ScaleX takes no events, webhooks or optimizer requests for it.
   disconnectedAt DateTime?
   /// The market this business sells in: a store's workspace sits under its market's (docs/PLAN.md §3).
-  parent    String?
-  market    Business?  @relation("Market", fields: [parent], references: [tenant], onDelete: SetNull, onUpdate: Cascade)
-  stores    Business[] @relation("Market")
-  members   Member[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  parent         String?
+  market         Business?  @relation("Market", fields: [parent], references: [tenant], onDelete: SetNull, onUpdate: Cascade)
+  stores         Business[] @relation("Market")
+  members        Member[]
+  channels       Channel[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 
   @@index([parent])
 }
@@ -280,4 +281,222 @@ model Member {
 
   @@id([tenant, sub])
   @@index([sub])
+}
+
+// ── Market data (docs/DATA.md) ────────────────────────────────────────────────────────────────
+// Facts about places, not about a business, so no tenant: every business there reads the same ones.
+
+/// Who publishes numbers. Built-in ones and partners are listed in sources/server/utils/dataCatalog.ts.
+model DataSource {
+  id            String          @id
+  name          String
+  url           String
+  licence       String
+  /// The words to print wherever its numbers appear.
+  credit        String
+  /// A partner's API tenant: the only key that may send this source's numbers. Null = we collect it.
+  tenant        String?
+  /// False = every number waits for a person to release it.
+  autoPublish   Boolean         @default(true)
+  /// Older than this and the source counts as late.
+  lateAfterDays Int
+  /// Held while a collection runs, so two never overlap.
+  lockedAt      DateTime?
+  observations  Observation[]
+  runs          CollectionRun[]
+}
+
+/// A place, by path: 'ng', 'ng/borno', 'ng/borno/maiduguri', 'ng/borno/maiduguri/monday-market'. 'world' for oil.
+model Place {
+  id           String        @id
+  name         String
+  kind         PlaceKind
+  parentId     String?
+  parent       Place?        @relation("Inside", fields: [parentId], references: [id])
+  children     Place[]       @relation("Inside")
+  observations Observation[]
+
+  @@index([parentId])
+}
+
+enum PlaceKind {
+  WORLD
+  COUNTRY
+  STATE
+  LGA
+  MARKET
+}
+
+/// One thing we measure: 'fx.usd', 'food.rice_imported', 'food.maize.wholesale'. The catalogue people browse.
+model Series {
+  id           String        @id
+  name         String
+  category     String
+  observations Observation[]
+
+  @@index([category])
+}
+
+/// One number for one place and day. Never edited: a correction is a new revision, and the old one keeps
+/// the date it was replaced. The number in force is PUBLISHED with no supersededAt.
+model Observation {
+  id           Int               @id @default(autoincrement())
+  seriesId     String
+  placeId      String
+  sourceId     String
+  runId        String
+  /// The day the number is for, not when we got it.
+  at           DateTime          @db.Date
+  value        Float
+  /// 'NGN per 2.8 KG'. Numbers in different units are never compared.
+  unit         String
+  revision     Int               @default(0)
+  status       ObservationStatus @default(PUBLISHED)
+  heldReason   String?
+  supersededAt DateTime?
+  createdAt    DateTime          @default(now())
+  series       Series            @relation(fields: [seriesId], references: [id])
+  place        Place             @relation(fields: [placeId], references: [id])
+  source       DataSource        @relation(fields: [sourceId], references: [id])
+  run          CollectionRun     @relation(fields: [runId], references: [id])
+
+  @@unique([seriesId, placeId, sourceId, unit, at, revision])
+  @@index([sourceId, at])
+  @@index([at])
+  @@index([runId, status])
+}
+
+enum ObservationStatus {
+  PUBLISHED
+  HELD
+  REJECTED
+}
+
+/// One attempt to collect from a source, or one file a partner sent.
+model CollectionRun {
+  id           String        @id @default(uuid())
+  sourceId     String
+  status       RunStatus     @default(RUNNING)
+  startedAt    DateTime      @default(now())
+  finishedAt   DateTime?
+  received     Int           @default(0)
+  added        Int           @default(0)
+  revised      Int           @default(0)
+  held         Int           @default(0)
+  /// Rows we could not read, with the line and the reason (first 100).
+  problems     Json          @default("[]")
+  error        String?
+  /// Exactly what a partner sent, so any number can be traced back to it.
+  raw          String?
+  source       DataSource    @relation(fields: [sourceId], references: [id])
+  observations Observation[]
+
+  @@index([sourceId, startedAt])
+}
+
+enum RunStatus {
+  RUNNING
+  OK
+  FAILED
+}
+
+/// A news headline: title, link, source and date only, never the article (docs/SOURCES.md).
+model Headline {
+  link      String    @id
+  country   String
+  title     String
+  source    String
+  published DateTime?
+  fetchedAt DateTime  @default(now())
+
+  @@index([country, published])
+}
+
+/// A finding we published: what moved, where, and what it tends to mean. Kept for good, so its page and
+/// anything shared from it still work after newer findings replace it in the app.
+model PulseItem {
+  /// Readable and permanent, for web addresses: 'imported-rice-borno-2026-11-15'.
+  id          String      @id
+  country     String
+  placeId     String
+  seriesId    String?
+  kind        String
+  topic       String
+  title       String
+  meaning     String
+  /// Who wrote the meaning. A PERSON's or AI's words are not overwritten by the next run.
+  meaningBy   MeaningBy   @default(RULE)
+  /// The rule and version that made it: 'month-on-month@1'.
+  method      String
+  direction   String?
+  changePct   Float?
+  value       Float?
+  unit        String?
+  /// Chart data, oldest first: [{ at, value }]
+  points      Json
+  affects     String[]
+  coverage    String?
+  at          DateTime
+  source      String
+  sourceUrl   String
+  status      PulseStatus @default(PUBLISHED)
+  /// Shown in the live pulse now. False = replaced, but still readable at its address.
+  current     Boolean     @default(true)
+  /// Leaves the live pulse then even if nothing replaces it, so a broken source goes quiet.
+  expiresAt   DateTime
+  publishedAt DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([country, current, expiresAt])
+  @@index([seriesId, placeId, at])
+}
+
+enum MeaningBy {
+  RULE
+  PERSON
+  AI
+}
+
+enum PulseStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
+// ── Channels and links (docs/STRATEGY.md §12, Stage 1) ─────────────────────────────────────────────
+
+/// A social account a business connected to ScaleX. ScaleX posts to it itself.
+model Channel {
+  id        String    @id @default(uuid())
+  tenant    String
+  /// "facebook" (a Page) or "instagram" (a business account, posted to with its Page's token).
+  platform  String
+  /// The account's own id on the platform.
+  accountId String
+  name      String
+  /// Sealed with SCALEX_TOKEN_KEY (layers/core/server/utils/seal.ts). Never sent to a browser.
+  token     String
+  /// Set when the platform refused the token, so the page asks to reconnect. Null = working.
+  brokenAt  DateTime?
+  error     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  business  Business  @relation(fields: [tenant], references: [tenant], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([tenant, platform, accountId])
+}
+
+/// A tracked link ScaleX put in a post. /l/:code counts the visit and sends the person on with
+/// `src=<code>`, which the market keeps on the order and reports back as the event's source.
+model Link {
+  code      String   @id
+  tenant    String
+  url       String
+  actionId  String?
+  /// The platform the link was posted on, for results per social.
+  channel   String?
+  createdAt DateTime @default(now())
+
+  @@index([tenant])
+  @@index([actionId])
 }

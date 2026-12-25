@@ -4,6 +4,8 @@ import { diagnose } from '~~/layers/think/server/utils/diagnosis'
 import { PLAYS, playsFor } from '~~/layers/think/server/utils/plays'
 import { experimentService } from '~~/layers/decide/server/services/experiment.service'
 import { actionService } from '~~/layers/act/server/services/action.service'
+import { channelService } from '~~/layers/act/server/services/channel.service'
+import { metaConfigured } from '~~/layers/act/server/utils/meta'
 import { ACTION_KINDS, levelFor, type ActionKind, type AutonomyLevel } from '~~/layers/core/server/utils/autonomy'
 
 const DAY = 86_400_000
@@ -16,7 +18,7 @@ export async function buildGrowth(tenant: string, days = 28) {
   const rows = await loadReaches(tenant, business.excluded)
   const funnel = buildFunnel(business.model, rows, since, now)
   const diagnosis = diagnose(funnel)
-  const [value, week, daily, experiments, actions, events, last, stores] = await Promise.all([
+  const [value, week, daily, experiments, actions, events, last, stores, channels] = await Promise.all([
     loadValue(tenant, business.excluded, business.model.valueEvent, since, now),
     loadValue(tenant, business.excluded, business.model.valueEvent, new Date(now.getTime() - 7 * DAY), now),
     loadDaily(tenant, business.excluded, business.model.valueEvent, since, now),
@@ -25,6 +27,7 @@ export async function buildGrowth(tenant: string, days = 28) {
     prisma.event.count({ where: { tenant } }),
     prisma.event.findFirst({ where: { tenant }, orderBy: { receivedAt: 'desc' }, select: { receivedAt: true } }),
     prisma.business.findMany({ where: { parent: tenant }, select: { tenant: true, name: true }, orderBy: { name: 'asc' } }),
+    channelService.list(tenant),
   ])
   const running = experiments.filter((e) => e.status === 'RUNNING').map((e) => e.playKey)
   return {
@@ -47,6 +50,8 @@ export async function buildGrowth(tenant: string, days = 28) {
     ).filter((t) => t.plays.length),
     experiments: experiments.map((e) => ({ ...e, canDraft: e.status === 'RUNNING' && actionService.canDraft(business.profile, e.playKey, business.autonomy) })),
     actions,
+    // The socials ScaleX posts to itself; `canConnect` = this server can connect Facebook.
+    socials: { channels, canConnect: metaConfigured() },
     feed: { events, lastReceivedAt: last?.receivedAt ?? null },
   }
 }

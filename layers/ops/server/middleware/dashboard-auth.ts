@@ -25,6 +25,7 @@ const MEMBER_PATHS = [
   /^\/api\/ops\/experiments(\/[^/]+\/stop)?$/,
   /^\/api\/ops\/actions\/(draft|[^/]+\/decide)$/,
   /^\/api\/ops\/business\/(autonomy|profile|connection)$/,
+  /^\/api\/ops\/channels\/(facebook\/(start|callback)|remove)$/,
 ]
 
 function teamPassword(event: Parameters<typeof getHeader>[0]) {

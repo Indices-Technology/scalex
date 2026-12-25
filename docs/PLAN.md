@@ -1,5 +1,7 @@
 # ScaleX plan (unified)
 
+> Direction is set by `STRATEGY.md` (2026-12-24). This file is the engineering detail; where they disagree, STRATEGY.md wins.
+
 **Written:** 2026-12-22 · Replaces the 2026-10-29 phase plan (its outcomes are in "Where we stand")
 and `../marketX/docs/SCALEX.md` (its move list is §6 here). `DESIGN.md` is the engine spec,
 `ARCHITECTURE.md` the layers and guardrails. If this file and `CLAUDE.md` disagree, `CLAUDE.md`'s
@@ -160,6 +162,13 @@ Each step ships on its own; stop, verify, report, wait for Joshua.
 | U7 | **Eigen sign-in** and the store-facing app; MarketX "Grow" entry. U7a store sign-in built 2026-12-23 (see CLAUDE.md) |
 | U8 | **Autonomy and learning.** Daily drafting for running experiments, suggested verdicts, next play from the playbook, pooled results across similar stores |
 | U9 | **Client two outside MarketX** (a Shopify store, Posta or Dasah), connected through the API only |
+
+## 7a. Market pulse and market data
+
+What moved in the market and what it tends to mean for people who buy and sell, for any business in a country
+(Joshua, 2026-12-25: ScaleX owns this; markets only show it). It is also the base for charts, infographics and a
+public data site that search engines can index, with state bureaus of statistics as partners (Joshua, 2026-12-26).
+Everything about it is in **`DATA.md`**.
 
 ## 8. Decisions open
 

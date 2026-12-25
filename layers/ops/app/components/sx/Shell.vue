@@ -13,13 +13,15 @@ const props = defineProps<{
 const route = useRoute()
 const router = useRouter()
 const NAV = [
-  { key: 'overview', label: 'Overview', icon: 'M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z' },
-  { key: 'plays', label: 'Plays', icon: 'M5 4l14 8-14 8z' },
-  { key: 'approvals', label: 'Approvals', icon: 'M4 12l5 5L20 6' },
-  { key: 'experiments', label: 'Experiments', icon: 'M9 3h6M10 3v6l-5 10a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3' },
-  { key: 'playbook', label: 'Playbook', icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5' },
-  { key: 'settings', label: 'Settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2' },
+  { key: 'overview', label: 'Overview', short: 'Home', icon: 'M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z' },
+  { key: 'plays', label: 'Plays', short: 'Plays', icon: 'M5 4l14 8-14 8z' },
+  { key: 'approvals', label: 'Approvals', short: 'Approve', icon: 'M4 12l5 5L20 6' },
+  { key: 'experiments', label: 'Experiments', short: 'Tests', icon: 'M9 3h6M10 3v6l-5 10a1 1 0 0 0 1 2h12a1 1 0 0 0 1-2l-5-10V3' },
+  { key: 'playbook', label: 'Playbook', short: 'Playbook', icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5' },
+  { key: 'settings', label: 'Settings', short: 'Settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2' },
 ]
+// A store owner gets only the sections made for them; the rest is the team's engine room.
+const nav = computed(() => (props.team === false ? NAV.filter((n) => ['overview', 'approvals', 'settings'].includes(n.key)) : NAV))
 const to = (tab: string) => ({ path: '/growth', query: { ...(props.tenant && { b: props.tenant }), tab } })
 // Markets with their stores grouped under them; businesses on their own stay single options.
 const tree = computed(() =>
@@ -60,7 +62,7 @@ const signOut = async () => {
       </label>
 
       <nav aria-label="Sections">
-        <NuxtLink v-for="n in NAV" :key="n.key" :to="to(n.key)" class="nav" :class="{ on: active === n.key }" :aria-current="active === n.key ? 'page' : undefined">
+        <NuxtLink v-for="n in nav" :key="n.key" :to="to(n.key)" class="nav" :class="{ on: active === n.key }" :aria-current="active === n.key ? 'page' : undefined">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="n.icon" /></svg>
           <span>{{ n.label }}</span>
           <span v-if="badges?.[n.key]" class="count">{{ badges[n.key] }}</span>
@@ -84,12 +86,40 @@ const signOut = async () => {
     </aside>
 
     <div class="main">
+      <!-- Phones: one slim bar (brand, business, menu) on top, the sections as tabs at the bottom. -->
+      <div class="mbar">
+        <NuxtLink :to="to('overview')" class="mark" aria-label="ScaleX home">S</NuxtLink>
+        <select v-if="businesses.length" :value="tenant" aria-label="Business" @change="pick">
+          <template v-for="b in tree" :key="b.tenant">
+            <optgroup v-if="b.stores.length" :label="b.name">
+              <option :value="b.tenant">{{ b.name }} (whole market)</option>
+              <option v-for="s in b.stores" :key="s.tenant" :value="s.tenant">{{ s.name }}</option>
+            </optgroup>
+            <option v-else :value="b.tenant">{{ b.name }}</option>
+          </template>
+        </select>
+        <details class="menu">
+          <summary aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></summary>
+          <div class="menu-list">
+            <button v-if="team === false" type="button" @click="signOut">Sign out</button>
+            <NuxtLink v-if="team !== false" :to="{ path: '/connect', query: tenant ? { b: tenant } : {} }">Connect a business</NuxtLink>
+            <NuxtLink v-if="team !== false" to="/dashboard">Search and AI</NuxtLink>
+          </div>
+        </details>
+      </div>
       <header class="top">
         <div class="titles"><slot name="title" /></div>
         <div class="actions"><slot name="actions" /></div>
       </header>
       <slot />
     </div>
+
+    <nav class="tabs" aria-label="Sections" :style="{ gridTemplateColumns: `repeat(${nav.length}, 1fr)` }">
+      <NuxtLink v-for="n in nav" :key="n.key" :to="to(n.key)" class="tab" :class="{ on: active === n.key }" :aria-current="active === n.key ? 'page' : undefined">
+        <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="n.icon" /></svg><span v-if="badges?.[n.key]" class="dot">{{ badges[n.key] }}</span></span>
+        <span>{{ n.short }}</span>
+      </NuxtLink>
+    </nav>
   </div>
 </template>
 
@@ -173,10 +203,21 @@ body { margin: 0; background: var(--surface); color: var(--text-primary); font: 
 .sx .empty b { display: block; color: var(--text-primary); font-size: 15px; margin-bottom: 4px; }
 .sx code, .sx pre { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: 12.5px; }
 .sx code { background: var(--surface-sunk); padding: 1px 5px; border-radius: 4px; }
+.sx .cols-2 { grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); }
+@media (max-width: 860px) {
+  .sx h1 { font-size: 20px; }
+  .sx .panel { padding: 16px; border-radius: 12px; box-shadow: none; }
+  .sx .grid { gap: 12px; }
+  .sx .btn { min-height: 40px; justify-content: center; }
+  .sx .btn.sm { min-height: 34px; }
+  /* 16px stops phones zooming into a field when it is tapped. */
+  .sx select, .sx input, .sx textarea { font-size: 16px; min-height: 40px; box-sizing: border-box; }
+  .sx th, .sx td { padding: 8px 6px; }
+}
 </style>
 
 <style scoped>
-.sx { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
+.sx { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; padding: 18px 12px; background: var(--side); border-right: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px; font-weight: 700; font-size: 16px; text-decoration: none; letter-spacing: -0.01em; }
 .mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--text-primary); color: var(--surface-1); font-size: 15px; }
@@ -195,13 +236,27 @@ button.nav { background: none; border: 0; font: inherit; cursor: pointer; text-a
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .titles { display: grid; gap: 4px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mbar, .tabs { display: none; }
 @media (max-width: 860px) {
-  .sx { grid-template-columns: 1fr; }
-  .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--border); }
-  nav, .foot { display: flex; overflow-x: auto; gap: 4px; width: 100%; border: 0; padding: 0; margin: 0; }
-  .nav { white-space: nowrap; }
-  .biz { padding: 0; margin-left: auto; }
-  .cap { display: none; }
-  .main { padding: 20px 16px 48px; }
+  .sx { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+  .main { padding: 0 14px calc(84px + env(safe-area-inset-bottom)); }
+  .mbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; margin: 0 -14px 14px; padding: 10px 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+  .mbar .mark { flex: none; text-decoration: none; }
+  .mbar select { flex: 1; min-width: 0; height: 40px; font-weight: 550; }
+  .menu { position: relative; flex: none; }
+  .menu summary { list-style: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface-raised); cursor: pointer; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu summary svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+  .menu-list { position: absolute; right: 0; top: 46px; min-width: 190px; display: grid; padding: 6px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+  .menu-list a, .menu-list button { padding: 10px 12px; border-radius: 6px; text-decoration: none; color: var(--text-primary); font: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+  .menu-list a:hover, .menu-list button:hover { background: var(--surface-sunk); }
+  .top { margin-bottom: 16px; gap: 10px; }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--border); }
+  .tab { display: grid; justify-items: center; gap: 3px; padding: 6px 0; font-size: 11px; font-weight: 550; color: var(--text-muted); text-decoration: none; border-radius: 8px; }
+  .tab.on { color: var(--accent); }
+  .ic { position: relative; display: grid; }
+  .ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .dot { position: absolute; top: -5px; right: -10px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: var(--emphasis); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; }
 }
 </style>

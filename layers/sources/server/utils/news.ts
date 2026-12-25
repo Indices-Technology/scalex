@@ -9,12 +9,17 @@ export interface Headline {
   published: string | null
 }
 
-export const FEEDS: Record<string, string> = {
-  Punch: 'https://punchng.com/feed/',
-  Vanguard: 'https://www.vanguardngr.com/feed/',
-  'Premium Times': 'https://www.premiumtimesng.com/feed',
-  'Daily Trust': 'https://dailytrust.com/feed/',
-  'Channels TV': 'https://www.channelstv.com/feed/',
+/** Per country. */
+export const FEEDS: Record<string, Record<string, string>> = {
+  ng: {
+    Punch: 'https://punchng.com/feed/',
+    Vanguard: 'https://www.vanguardngr.com/feed/',
+    'Premium Times': 'https://www.premiumtimesng.com/feed',
+    'Daily Trust': 'https://dailytrust.com/feed/',
+    'Channels TV': 'https://www.channelstv.com/feed/',
+    Nairametrics: 'https://nairametrics.com/feed/',
+    BusinessDay: 'https://businessday.ng/feed/',
+  },
 }
 
 const decode = (s: string) =>
@@ -40,9 +45,9 @@ export function parseRss(xml: string, source: string): Headline[] {
 }
 
 /** Headlines from the last `hours`, newest first, one per title. A dead feed is skipped, not fatal. */
-export async function fetchHeadlines(hours = 72, now = new Date()): Promise<Headline[]> {
+export async function fetchHeadlines(hours = 72, now = new Date(), country = 'ng'): Promise<Headline[]> {
   const lists = await Promise.all(
-    Object.entries(FEEDS).map(([source, url]) =>
+    Object.entries(FEEDS[country] ?? {}).map(([source, url]) =>
       fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (ScaleX news reader)' }, signal: AbortSignal.timeout(20_000) })
         .then((r) => (r.ok ? r.text() : ''))
         .then((xml) => parseRss(xml, source))

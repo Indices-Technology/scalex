@@ -47,6 +47,17 @@ re-check before building a connector, and record the date in the connector.
 | **NBS Selected Food Price Watch** | Monthly average prices per state for staple items. | Free. PDFs only, so we parse them. Latest confirmed: Dec 2024; newer editions not yet checked. | Public statistics. | **Ready.** Price baseline. |
 | **Nigerian news RSS** (Punch, Vanguard, Premium Times, etc.) | Headlines in real time. | Free RSS feeds. | Store headline, link and date only, not full articles. | **Ready.** |
 
+### Market pulse sources (checked 2026-12-26)
+
+| Source | What it gives | Access and cost | Terms | Verdict |
+|---|---|---|---|---|
+| **Central Bank of Nigeria rates** | Official dollar, pound, euro and yuan rates, every working day. | Free JSON (`cbn.gov.ng/api/GetAllExchangeRates`), undocumented. | No reuse terms found (the disclaimer page is a 404). Shown with credit. | **Ready, with a caveat:** no written permission, and the address could change. |
+| **US EIA open data** | Brent crude, daily, a few days behind. | Free key (`EIA_API_KEY`). | US government publications are public domain; credit suggested. | **Ready, not proven from our code:** with the shared demo key EIA's firewall answered 403 to Node. Re-test with our own key and from Vercel. |
+| **WFP food prices** (HDX) | Monthly retail prices per market. | Free CSV. | CC BY-IGO: credit required. | **Ready.** Recent editions cover **Borno and Yobe only**, so never present it as "Nigeria". |
+| **Nairametrics, BusinessDay RSS** | Business headlines. | Free RSS feeds. | Same rule as other news: headline, link, source, date. Their site terms not read. | **Ready.** |
+| **FRED** (St. Louis Fed) | Oil and other series. | Free key. | Terms forbid commercial use. | **No.** |
+| **Black-market dollar rate** | What importers often pay. | No official publisher. | No lawful feed found. | **No.** |
+
 ## Data people give us (consent-based, and the most trustworthy)
 
 | Source | What it gives | Notes | Verdict |

@@ -41,6 +41,7 @@ export const marketxCatalog: CatalogAdapter = {
         (p): CatalogProduct => ({
           ref: String(p.id),
           slug: p.slug,
+          url: `${MARKETX}/product/${p.slug}`,
           title: p.title.trim(),
           description: plain(p.description).slice(0, 1500),
           price: p.price,

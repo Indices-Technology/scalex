@@ -76,6 +76,8 @@ export interface Person {
 }
 export const personSession = (event: H3Event) => useSession<Person>(event, sealed('sx', 7 * 86_400))
 export const flowSession = (event: H3Event) => useSession<Partial<EigenFlow>>(event, sealed('sx_flow', 600))
+/** Connecting a social account: which business it's for, between leaving for the platform and coming back. */
+export const connectSession = (event: H3Event) => useSession<{ state?: string; tenant?: string }>(event, sealed('sx_connect', 600))
 
 /** The signed-in person's Indices Account id, or null. */
 export async function signedInSub(event: H3Event) {
