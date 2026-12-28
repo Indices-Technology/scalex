@@ -13,7 +13,7 @@ describe.skipIf(!url)('market data pipeline on a database', async () => {
   const { DATA_SOURCES, placeChain } = await import('../layers/sources/server/utils/dataCatalog')
   const { COLLECTORS } = await import('../layers/sources/server/utils/readings')
   const { marketDataService: data } = await import('../layers/evidence/server/services/marketData.service')
-  const { pulseService: pulse } = await import('../layers/think/server/services/pulse.service')
+  const { pulseService: pulse } = await import('../layers/analytics/server/services/pulse.service')
 
   const day = (ago: number) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10)
   const usd = (ago: number, value: number) => ({ series: 'fx.usd', name: 'Dollar', place: placeChain('ng'), at: day(ago), value, unit: 'NGN per USD' })
@@ -39,6 +39,11 @@ describe.skipIf(!url)('market data pipeline on a database', async () => {
     expect(item).toMatchObject({ direction: 'down', changePct: -5 })
     expect((await pulse.one(item!.id)).title).toMatch(/^Dollar down/)
     expect((await data.history('fx.usd', 'ng', day(30), day(0))).lines[0]!.points.map((p) => p.median)).toEqual([1400, 1330])
+
+    const page = await pulse.topic('ng', 'dollar')
+    expect(page).toMatchObject({ name: 'Dollar', latest: { direction: 'down' } })
+    expect(page.line!.points.map((p) => p.value)).toEqual([1400, 1330])
+    await expect(pulse.topic('ng', 'gold')).rejects.toThrow(/not found/)
   })
 
   it("keeps a person's words and a person's withdrawal through the next run", async () => {

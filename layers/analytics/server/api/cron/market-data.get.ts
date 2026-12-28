@@ -9,7 +9,7 @@ import { COUNTRIES } from '~~/layers/sources/server/utils/dataCatalog'
 import { COLLECTORS } from '~~/layers/sources/server/utils/readings'
 import { fetchHeadlines } from '~~/layers/sources/server/utils/news'
 import { marketDataService } from '~~/layers/evidence/server/services/marketData.service'
-import { pulseService } from '~~/layers/think/server/services/pulse.service'
+import { pulseService } from '~~/layers/analytics/server/services/pulse.service'
 
 const digest = (s: string) => createHash('sha256').update(s).digest()
 const query = z.object({ only: z.enum(['news', ...Object.keys(COLLECTORS)] as [string, ...string[]]).optional() })

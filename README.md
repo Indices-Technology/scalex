@@ -72,6 +72,7 @@ lower rank; `tests/layering.spec.ts` fails otherwise. Full design: `docs/ARCHITE
 | 3 | `evidence` | canonical evidence, provenance, dedupe, freshness | Empty |
 | 3 | `outcomes` | experiments, attribution, KPI queries | Empty |
 | 4 | `think` | demand assessor, product tagger, matcher | Empty |
+| 4 | `analytics` | market pulse: findings, post text, lasting price pages | Built |
 | 5 | `decide` | economics, policy gate, budgets, approvals, kill switches | Empty |
 | 6 | `act` | action adapters; holds the parked v0 leads loop | Leads built |
 | 7 | `ops` | read API, admin page, weekly report, switches | Empty |

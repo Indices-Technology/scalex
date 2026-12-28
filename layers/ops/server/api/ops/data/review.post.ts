@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { defineApiHandler } from '~~/layers/core/server/utils/handler'
 import { COUNTRIES } from '~~/layers/sources/server/utils/dataCatalog'
 import { marketDataService } from '~~/layers/evidence/server/services/marketData.service'
-import { pulseService } from '~~/layers/think/server/services/pulse.service'
+import { pulseService } from '~~/layers/analytics/server/services/pulse.service'
 
 const body = z.object({ run: z.string().uuid(), release: z.boolean() })
 

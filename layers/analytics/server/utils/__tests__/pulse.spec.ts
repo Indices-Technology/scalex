@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { arrange, buildPulse, newsTopic } from '../pulse'
+import { arrange, buildPulse, newsTopic, sameMarketTrend } from '../pulse'
 import type { Fact } from '../../../../evidence/server/services/marketData.service'
 
 const now = new Date('2026-12-26T08:00:00Z')
@@ -49,6 +49,20 @@ describe('market pulse', () => {
     expect(build(['a', 'b'].flatMap((m) => [rice('2026-10-15', m, 4000), rice('2026-11-15', m, 5000)]))).toEqual([])
   })
 
+  it('draws a trend that agrees with the finding when the list of markets changes', () => {
+    const at = (m: string, day: string, value: number) => ({ placeId: `ng/borno/${m}`, at: day, value })
+    const rows = MARKETS.flatMap((m) => [at(m, '2026-09-15', 4400), at(m, '2026-10-15', 4800), at(m, '2026-11-15', 4320)])
+    // Cheap markets that stopped reporting in November: the plain middle price would have gone up.
+    rows.push(...['v', 'w', 'x', 'y', 'z', 'q'].map((m) => at(m, '2026-10-15', 3000)))
+    expect(sameMarketTrend(rows)).toEqual([
+      { at: '2026-09-01', value: 4400, markets: 5 },
+      { at: '2026-10-01', value: 4800, markets: 5 },
+      { at: '2026-11-01', value: 4320, markets: 5 },
+    ])
+    // A month nobody can be compared with ends the line.
+    expect(sameMarketTrend(rows.filter((r) => r.at !== '2026-10-15'))).toEqual([])
+  })
+
   it('never announces a price that doubles or halves in a month', () => {
     expect(build(MARKETS.flatMap((m) => [rice('2026-10-15', m, 4800), rice('2026-11-15', m, 1200)]))).toEqual([])
   })
@@ -58,6 +72,9 @@ describe('market pulse', () => {
     expect(newsTopic('CBN explains new exchange rate')?.topic).toBe('dollar')
     expect(newsTopic('Petrol tanker explosion kills 12 traders')).toBeNull()
     expect(newsTopic('Super Eagles name squad')).toBeNull()
+    // Both reached the 2026-12-29 preview.
+    expect(newsTopic('Poor electricity: Why Tinubu must quit 2027 race now - NDC')).toBeNull()
+    expect(newsTopic('PMS tanker falls on Lagos-Ibadan Expressway')).toBeNull()
   })
 
   it('shows one paper per story and never interprets news', () => {

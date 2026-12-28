@@ -10,8 +10,9 @@ serves them. The base for the Market pulse, charts, infographics and the public 
 | 1. Collect | `sources/server/utils/readings.ts`, `news.ts`, `partnerCsv.ts` | Turns each source into one shape: what, where, when, how much, per what |
 | 2. Check | `evidence/server/utils/ingest.ts` | New, a correction, already held, or needs a person. Every source passes this same gate |
 | 3. Store | `evidence/server/services/marketData.service.ts` | Saves it and records the run |
-| 4. Explain | `think/server/utils/pulse.ts` | What moved and what it tends to mean, for the country and for each state |
-| 5. Publish | `think/server/services/pulse.service.ts` | Keeps each finding at a permanent address |
+| 4. Explain | `analytics/server/utils/pulse.ts` | What moved and what it tends to mean, for the country and for each state |
+| 5. Publish | `analytics/server/services/pulse.service.ts` | Keeps each finding at a permanent address |
+| 5b. Word it | `analytics/server/utils/pulsePost.ts` | A finding as a social post, and which ones to post (3 a day, 2 news, a price story once a week unless it turns round). Preview: `npx tsx scripts/pulse-check.ts posts` |
 | 6. Serve | `/api/v1/...` | To apps, charts and the site |
 
 `GET /api/cron/market-data` (Bearer `CRON_SECRET`) runs all of it. Vercel calls it daily at 16:30 UTC. News should
@@ -36,7 +37,10 @@ be hourly: an outside scheduler calls it with `?only=news` (Vercel Hobby runs da
    September 2026, about 26 doubtful prices got in and about 12 likely good ones in October and November are held.
    So a middle price that doubles or halves in a month is never announced.
 4. Every finding shows its source and where it was measured. Old findings leave the live pulse by themselves.
-5. A person's or AI's words are never overwritten by a rule; a withdrawn finding stays withdrawn.
+5. A price page's chart compares the same markets month to month (`sameMarketTrend`), never the plain middle price of
+   whoever reported: in November 2026 that rose while rice fell 10.3%, because 17 markets became 11.
+6. News carries only the paper's headline and link. Politics, crime and tragedy are left out by word (`NEVER`).
+7. A person's or AI's words are never overwritten by a rule; a withdrawn finding stays withdrawn.
 
 ## Adding a partner (a state bureau of statistics)
 
@@ -72,6 +76,9 @@ places. Check names when reviewing; load the official list of 774 local governme
 |---|---|
 | `GET /api/v1/pulse?place=ng/borno` | The live pulse for a country or state |
 | `GET /api/v1/pulse/:id` | One finding, for good. For its web page or infographic |
+| `GET /api/v1/pulse/topics?country=ng` | Everything with a lasting page: slug, name, latest finding |
+| `GET /api/v1/pulse/topics/:slug?country=ng` | One lasting page (`dollar`): latest finding, two-year trend, earlier findings |
+| `POST /api/v1/pulse/posts` | What a posting account should post now. Send `{ country, posted }`; ScaleX keeps no record of who posted what |
 | `GET /api/v1/series` | Everything we measure and how far back |
 | `GET /api/v1/series/:id?place=&from=&to=` | A chart's data: middle, lowest, highest, number of markets, credit line |
 | `GET /api/v1/places?parent=ng` | Places inside a place |
@@ -80,9 +87,11 @@ places. Check names when reviewing; load the official list of 774 local governme
 
 ## Next, each with Joshua's go
 
-1. The app's Market pulse tab, through the market's own server.
-2. The public site: a lasting page per series and place ("Rice price in Borno"), server-rendered, with a sitemap
-   and Dataset markup for search engines. Findings link to these pages.
+Built 2026-12-29: MarketX's public pages `/pulse` and `/pulse/<slug>`, with sitemap and Dataset markup.
+
+MarketX's posting account (`marketxpulse`) and its review page: built 2026-12-29.
+
+1. Lasting pages per state, once more than two states have data.
 3. Charts and share images drawn from `series/:id` and `points`.
 4. A review page for held numbers.
 5. AI-written meaning, checked, saved as `DRAFT` until approved.

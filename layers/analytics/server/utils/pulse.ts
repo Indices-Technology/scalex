@@ -173,6 +173,37 @@ function monthly(area: { id: string; name: string | null }, rows: Fact[], rule: 
   }
 }
 
+/**
+ * A price over time that agrees with the findings. The plain middle price of whoever reported can rise while every
+ * market gets cheaper (rice, November 2026: 17 markets became 11). So start from the newest month and work back,
+ * moving only by the change in markets that reported in both months, the way a price index is chained.
+ * Stops at the first month it can't compare honestly. One source and one unit at a time.
+ */
+export function sameMarketTrend(rows: { placeId: string; at: string; value: number }[]): { at: string; value: number; markets: number }[] {
+  const byMonth = groupBy(rows, (r) => r.at.slice(0, 7))
+  const months = [...byMonth.keys()].sort().reverse()
+  const latest = (m: string) => new Map([...byMonth.get(m)!].sort((a, b) => a.at.localeCompare(b.at)).map((r) => [r.placeId, r]))
+  const out: { at: string; value: number; markets: number }[] = []
+  for (let i = 0; i + 1 < months.length; i++) {
+    const [m, before] = [months[i]!, months[i + 1]!]
+    if (daysBetween(`${before}-01`, `${m}-01`) > 31) break
+    const prev = latest(before)
+    const pairs = [...latest(m).values()].filter((r) => prev.has(r.placeId))
+    // A thin newest month is skipped; a thin month further back ends the line.
+    if (pairs.length < MIN_MARKETS) {
+      if (out.length) break
+      continue
+    }
+    const now = median(pairs.map((r) => r.value))
+    const was = median(pairs.map((r) => prev.get(r.placeId)!.value))
+    const change = pct(was, now)
+    if (change >= 100 || change <= -50) break
+    if (!out.length) out.push({ at: `${m}-01`, value: now, markets: pairs.length })
+    out.push({ at: `${before}-01`, value: Math.round((out.at(-1)!.value * was) / now * 100) / 100, markets: pairs.length })
+  }
+  return out.reverse()
+}
+
 /** One finding per area. Sources are never mixed: the newest wins, then the one covering more places. */
 function monthlyBest(area: { id: string; name: string | null }, rows: Fact[], rule: Rule, today: string) {
   const found = [...groupBy(rows, (r) => r.source).values()].flatMap((r) => {
@@ -193,8 +224,8 @@ const TOPICS: { topic: string; affects: string[]; match: RegExp }[] = [
   { topic: 'power', affects: ['power', 'appliances'], match: /\b(electricity|national grid|power supply|band a|nerc|solar|discos?)\b/i },
   { topic: 'selling', affects: [], match: /\b(traders?|e-?commerce|small businesses|smes?|msmes?|online (?:sellers?|vendors?|shopping)|pos (?:operators?|charges?)|vat|market (?:union|association|women))\b/i },
 ]
-// Nobody should meet a tragedy between two products.
-const NEVER = /\b(kill\w*|dead|dies?|died|deaths?|murder\w*|bandits?|terror\w*|gunmen|kidnap\w*|abduct\w*|rape\w*|bomb\w*|explo\w+|crash\w*|accident\w*|attack\w*|fire|blaze|flood\w*|massacre|shot|shoot\w*|suicide|corpse|burnt|injur\w*|victims?|court|arrest\w*|efcc)\b/i
+// Nobody should meet a tragedy between two products, and we take no side in politics.
+const NEVER = /\b(kill\w*|dead|dies?|died|deaths?|murder\w*|bandits?|terror\w*|gunmen|kidnap\w*|abduct\w*|rape\w*|bomb\w*|explo\w+|crash\w*|accident\w*|attack\w*|fire|blaze|flood\w*|massacre|shot|shoot\w*|suicide|corpse|burnt|injur\w*|victims?|court|arrest\w*|efcc|overturn\w*|tankers? falls?|stampede|trapped|collaps\w*|tinubu|atiku|obi|president\w*|governors?|senators?|senate|reps|lawmakers?|minister|politic\w*|elect(?:ion|ions|oral)|campaign\w*|part(?:y|ies)|2027|apc|pdp|adc|ndc|inec|protest\w*|strike)\b/i
 
 export function newsTopic(title: string) {
   return NEVER.test(title) ? null : (TOPICS.find((t) => t.match.test(title)) ?? null)
@@ -202,7 +233,7 @@ export function newsTopic(title: string) {
 
 const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{4,}/g) ?? [])
 /** Two papers on one story: at least half of the shorter headline's words are shared. */
-function sameStory(a: string, b: string) {
+export function sameStory(a: string, b: string) {
   const [x, y] = [words(a), words(b)]
   const shared = [...x].filter((w) => y.has(w)).length
   return shared >= 3 && shared / Math.min(x.size, y.size) >= 0.5

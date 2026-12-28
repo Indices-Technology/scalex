@@ -13,6 +13,7 @@ export default defineNuxtConfig({
     './layers/evidence',
     './layers/outcomes',
     './layers/think',
+    './layers/analytics',
     './layers/decide',
     './layers/act',
     './layers/ops',

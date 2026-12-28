@@ -5,7 +5,7 @@ import { defineApiHandler } from '~~/layers/core/server/utils/handler'
 import { prisma } from '~~/layers/core/server/utils/db'
 import { readProfile } from '~~/layers/core/server/utils/businessProfile'
 import { AppError } from '~~/layers/core/server/types/errors'
-import { pulseService } from '~~/layers/think/server/services/pulse.service'
+import { pulseService } from '~~/layers/analytics/server/services/pulse.service'
 
 const query = z.object({ place: z.string().regex(/^[a-z]{2}(\/[a-z0-9-]+)?$/, 'Send a country or a state, like ng or ng/borno').optional() })
 

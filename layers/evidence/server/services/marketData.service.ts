@@ -214,6 +214,15 @@ export const marketDataService = {
 
   places: (parentId: string) => prisma.place.findMany({ where: { parentId }, orderBy: { name: 'asc' }, select: { id: true, name: true, kind: true } }),
 
+  /** One source's numbers for one thing in one unit, place by place, inside an area. */
+  async readings(seriesId: string, area: string, sourceName: string, unit: string, from: string) {
+    const rows = await prisma.observation.findMany({
+      where: { ...IN_FORCE, seriesId, unit, source: { name: sourceName }, at: { gte: toDate(from) }, OR: [{ placeId: area }, { placeId: { startsWith: `${area}/` } }] },
+      select: { placeId: true, at: true, value: true, source: { select: { name: true, url: true, licence: true, credit: true } } }, orderBy: { at: 'asc' },
+    })
+    return { source: rows[0]?.source ?? null, rows: rows.map((r) => ({ placeId: r.placeId, at: toDay(r.at), value: r.value })) }
+  },
+
   /**
    * One series over time for a place: the middle, lowest and highest price of all the markets inside it,
    * and how many there were. A line per source and unit, never mixed. `markets` changes from month to

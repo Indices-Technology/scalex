@@ -3,13 +3,14 @@ import { join, relative, resolve, sep } from 'node:path'
 import { describe, it, expect } from 'vitest'
 
 // The layering rule from CLAUDE.md: a layer may use only layers with a LOWER rank.
-// Same rank (evidence, outcomes) may not use each other either.
+// Same rank (evidence and outcomes, think and analytics) may not use each other either.
 const RANK: Record<string, number> = {
   core: 1,
   sources: 2,
   evidence: 3,
   outcomes: 3,
   think: 4,
+  analytics: 4,
   decide: 5,
   act: 6,
   ops: 7,
