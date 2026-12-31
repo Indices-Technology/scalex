@@ -16,7 +16,8 @@ serves them. The base for the Market pulse, charts, infographics and the public 
 | 6. Serve | `/api/v1/...` | To apps, charts and the site |
 
 `GET /api/cron/market-data` (Bearer `CRON_SECRET`) runs all of it. Vercel calls it daily at 16:30 UTC. News should
-be hourly: an outside scheduler calls it with `?only=news` (Vercel Hobby runs daily jobs only).
+be hourly, and Vercel Hobby runs daily jobs only, so a client with a scheduler calls `POST /api/v1/pulse/refresh`
+(MarketX does, at :20). It does nothing within 30 minutes of the last one.
 
 ## Tables
 

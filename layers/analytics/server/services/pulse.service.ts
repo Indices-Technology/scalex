@@ -1,11 +1,29 @@
 import { prisma } from '~~/layers/core/server/utils/db'
 import { notFound } from '~~/layers/core/server/types/errors'
+import { fetchHeadlines } from '~~/layers/sources/server/utils/news'
 import { slugify } from '~~/layers/sources/server/utils/dataCatalog'
 import { marketDataService } from '~~/layers/evidence/server/services/marketData.service'
 import { choosePosts, type Posted } from '../utils/pulsePost'
 import { arrange, buildPulse, sameMarketTrend } from '../utils/pulse'
 
+const NEWS_MINUTES = 30
+
 export const pulseService = {
+  /** Read the papers now. Headlines we already hold are skipped. */
+  async collectNews(country: string) {
+    const headlines = await fetchHeadlines(72, new Date(), country)
+    return headlines.length ? await marketDataService.saveHeadlines(country, headlines) : null
+  },
+
+  /** News and a fresh pulse, for a caller with an hourly scheduler. Soon after the last one it does nothing. */
+  async refresh(country: string, now = new Date()) {
+    const last = await prisma.headline.findFirst({ where: { country }, orderBy: { fetchedAt: 'desc' }, select: { fetchedAt: true } })
+    if (last && now.getTime() - last.fetchedAt.getTime() < NEWS_MINUTES * 60_000) return { fresh: true, added: 0 }
+    const added = await this.collectNews(country)
+    await this.publish(country, now)
+    return { fresh: added !== null, added: added ?? 0 }
+  },
+
   /** Work out the pulse from what we hold and publish it. Older findings stay readable, just not live. */
   async publish(country: string, now = new Date()) {
     const { facts, headlines } = await marketDataService.recent(country, now)

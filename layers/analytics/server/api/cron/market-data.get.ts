@@ -7,7 +7,6 @@ import { defineApiHandler } from '~~/layers/core/server/utils/handler'
 import { logger } from '~~/layers/core/server/utils/logger'
 import { COUNTRIES } from '~~/layers/sources/server/utils/dataCatalog'
 import { COLLECTORS } from '~~/layers/sources/server/utils/readings'
-import { fetchHeadlines } from '~~/layers/sources/server/utils/news'
 import { marketDataService } from '~~/layers/evidence/server/services/marketData.service'
 import { pulseService } from '~~/layers/analytics/server/services/pulse.service'
 
@@ -26,8 +25,7 @@ export default defineApiHandler(async (event) => {
   await Promise.all([
     ...Object.keys(COLLECTORS).filter((id) => !only || only === id).map(async (id) => (report[id] = await marketDataService.collect(id, requestId))),
     ...Object.keys(COUNTRIES).filter(() => !only || only === 'news').map(async (country) => {
-      const headlines = await fetchHeadlines(72, new Date(), country)
-      report[`news.${country}`] = headlines.length ? await marketDataService.saveHeadlines(country, headlines) : { error: 'No paper answered' }
+      report[`news.${country}`] = (await pulseService.collectNews(country)) ?? { error: 'No paper answered' }
     }),
   ])
   for (const country of Object.keys(COUNTRIES)) report[`pulse.${country}`] = await pulseService.publish(country)
