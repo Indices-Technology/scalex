@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 140" role="img" aria-label="ScaleX. We sell for you">
+  <defs>
+    <linearGradient id="sx-up3" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#E0115F"/>
+      <stop offset="1" stop-color="#FF3D6E"/>
+    </linearGradient>
+  </defs>
+  <rect width="560" height="140" rx="70" fill="#0E1124"/><g transform="translate(26 10)">
+    
+    <path d="M74 66 L88 90" stroke="#3B4160" stroke-width="15" stroke-linecap="round" fill="none"/>
+    <path d="M25 88 L44 55 L60 81" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M60 81 L87 39" stroke="url(#sx-up3)" stroke-width="16" stroke-linecap="round" fill="none"/>
+    <path d="M100 18 L76 30 L97 45 Z" fill="#FF3D6E" stroke="#FF3D6E" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+  <text x="166" y="88" font-family="Archivo, 'Montserrat', 'Segoe UI', Arial, sans-serif" font-weight="800" font-size="72" letter-spacing="-1.5" fill="#FFFFFF">Scale<tspan fill="#FF2D62">X</tspan></text>
+  <text x="170" y="122" font-family="Manrope, 'Segoe UI', Arial, sans-serif" font-weight="600" font-size="19" letter-spacing="5" fill="#C9CCDA">WE SELL FOR YOU</text>
+</svg>

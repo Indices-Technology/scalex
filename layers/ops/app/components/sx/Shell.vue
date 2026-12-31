@@ -44,7 +44,7 @@ const signOut = async () => {
   <div class="sx">
     <aside class="side">
       <NuxtLink :to="to('overview')" class="brand" aria-label="ScaleX home">
-        <span class="mark" aria-hidden="true">S</span>
+        <img class="mark" src="/brand/scalex-mark.svg" alt="" aria-hidden="true">
         <span>ScaleX</span>
       </NuxtLink>
 
@@ -88,7 +88,7 @@ const signOut = async () => {
     <div class="main">
       <!-- Phones: one slim bar (brand, business, menu) on top, the sections as tabs at the bottom. -->
       <div class="mbar">
-        <NuxtLink :to="to('overview')" class="mark" aria-label="ScaleX home">S</NuxtLink>
+        <NuxtLink :to="to('overview')" class="mark" aria-label="ScaleX home"><img src="/brand/scalex-mark.svg" alt="" width="28" height="28"></NuxtLink>
         <select v-if="businesses.length" :value="tenant" aria-label="Business" @change="pick">
           <template v-for="b in tree" :key="b.tenant">
             <optgroup v-if="b.stores.length" :label="b.name">
@@ -220,7 +220,8 @@ body { margin: 0; background: var(--surface); color: var(--text-primary); font: 
 .sx { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; padding: 18px 12px; background: var(--side); border-right: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px; font-weight: 700; font-size: 16px; text-decoration: none; letter-spacing: -0.01em; }
-.mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--text-primary); color: var(--surface-1); font-size: 15px; }
+.mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; overflow: hidden; }
+.mark img { display: block; width: 100%; height: 100%; }
 .biz { display: grid; gap: 4px; padding: 0 8px; }
 .cap { font-size: 12px; color: var(--text-muted); font-weight: 500; }
 .biz select { width: 100%; }

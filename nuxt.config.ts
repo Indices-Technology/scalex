@@ -19,6 +19,9 @@ export default defineNuxtConfig({
     './layers/ops',
   ],
 
+  // Brand files live in public/brand (mark, logo, logo on dark).
+  app: { head: { link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }] } },
+
   // On Vercel: a listing proposal is a vision-model round trip (~6-10 s, MarketX waits up to 60 s).
   nitro: { vercel: { functions: { maxDuration: 60 } } },
 
