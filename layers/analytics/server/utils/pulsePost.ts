@@ -69,13 +69,31 @@ const NEWS_PER_DAY = 2
 /** A price that rose all week is one story, not seven. Told again after this, or at once if it turns round. */
 const SAME_PRICE_DAYS = 7
 
-/** The posts to make now, best first: whole-country findings only, never the same thing twice, a few a day. */
-export function choosePosts<T extends Live>(live: T[], posted: Posted[], now = new Date()): (T & { text: string })[] {
+export interface StoryPost {
+  id: string
+  kind: string
+  topic: string
+  title: string
+  seriesId: null
+  direction: null
+  text: string
+  source: string
+  sourceUrl: string
+  at: Date
+}
+
+/**
+ * The posts to make now, best first: whole-country findings only, never the same thing twice, a few a day.
+ * One story a day, in the order they are told, and it keeps its place ahead of the news.
+ */
+export function choosePosts<T extends Live>(live: T[], posted: Posted[], now = new Date(), stories: StoryPost[] = []): ((T & { text: string }) | StoryPost)[] {
   const today = posted.filter((p) => !p.skipped && now.getTime() - p.postedAt.getTime() < 24 * HOUR)
   const out: (T & { text: string })[] = []
+  const story = today.length < PER_DAY && !today.some((p) => p.kind === 'story') ? stories.find((s) => !posted.some((p) => p.id === s.id)) : undefined
+  const room = PER_DAY - today.length - (story ? 1 : 0)
   let news = today.filter((p) => p.kind === 'news').length
   for (const i of arrange(live, live[0]?.placeId.split('/')[0] ?? '')) {
-    if (today.length + out.length >= PER_DAY) break
+    if (out.length >= room) break
     if (i.placeId.includes('/') || posted.some((p) => p.id === i.id)) continue
     if (i.kind === 'news') {
       if (news >= NEWS_PER_DAY || [...today, ...out].some((p) => p.kind === 'news' && p.topic === i.topic) || posted.some((p) => sameStory(p.title, i.title))) continue
@@ -89,5 +107,5 @@ export function choosePosts<T extends Live>(live: T[], posted: Posted[], now = n
     if (i.kind === 'news') news++
     out.push({ ...i, text })
   }
-  return out
+  return story ? [...out.filter((p) => p.kind !== 'news'), story, ...out.filter((p) => p.kind === 'news')] : out
 }

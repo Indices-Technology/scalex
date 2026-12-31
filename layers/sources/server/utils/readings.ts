@@ -3,6 +3,7 @@
  * storing is evidence's job (ingest.ts), and what a change means is think's (pulse.ts).
  * Not used on purpose: FRED (terms: non-commercial only) and black-market dollar rates (no lawful feed).
  */
+import { cpiFromDownload, newestCpi } from './nbs'
 import { WORLD, placeChain, seriesName, slugify, unitOf, type PlaceDef } from './dataCatalog'
 
 export interface Reading {
@@ -105,5 +106,10 @@ export const COLLECTORS: Record<string, (since: string) => Promise<Reading[]>> =
     const file = meta.result?.resources?.find((r: { name: string; url: string }) => /food prices/i.test(r.name))
     if (!file) throw new Error('WFP price file not found on HDX')
     return parseWfp(await (await get(file.url)).text(), since)
+  },
+  nbs: async (since) => {
+    const page = await (await get('https://microdata.nigerianstat.gov.ng/index.php/catalog/154/related-materials')).text()
+    const file = Buffer.from(await (await get(newestCpi(page))).arrayBuffer())
+    return cpiFromDownload(file).filter((r) => r.at >= since && sane(r))
   },
 }

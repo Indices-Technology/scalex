@@ -4,6 +4,7 @@ import { fetchHeadlines } from '~~/layers/sources/server/utils/news'
 import { slugify } from '~~/layers/sources/server/utils/dataCatalog'
 import { marketDataService } from '~~/layers/evidence/server/services/marketData.service'
 import { choosePosts, type Posted } from '../utils/pulsePost'
+import { storyService } from './story.service'
 import { arrange, buildPulse, sameMarketTrend } from '../utils/pulse'
 
 const NEWS_MINUTES = 30
@@ -55,7 +56,8 @@ export const pulseService = {
 
   /** What an account that posts the pulse should post now, given what it already did. We don't post. */
   async posts(country: string, posted: Posted[], now = new Date()) {
-    return choosePosts(await this.live(country, now), posted, now).map(({ id, kind, topic, title, seriesId, direction, text, source, sourceUrl, at }) => ({ id, kind, topic, title, seriesId, direction, text, source, sourceUrl, at }))
+    const [live, stories] = await Promise.all([this.live(country, now), storyService.posts(country, now)])
+    return choosePosts(live, posted, now, stories).map(({ id, kind, topic, title, seriesId, direction, text, source, sourceUrl, at }) => ({ id, kind, topic, title, seriesId, direction, text, source, sourceUrl, at }))
   },
 
   async one(id: string) {

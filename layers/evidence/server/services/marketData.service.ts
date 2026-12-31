@@ -223,6 +223,18 @@ export const marketDataService = {
     return { source: rows[0]?.source ?? null, rows: rows.map((r) => ({ placeId: r.placeId, at: toDay(r.at), value: r.value })) }
   },
 
+  /** Price indexes for a country and each of its states, as published. Never averaged. One source and one base year: the newest. */
+  async index(seriesIds: string[], country: string) {
+    const rows = await prisma.observation.findMany({
+      where: { ...IN_FORCE, seriesId: { in: seriesIds }, place: { OR: [{ id: country }, { parentId: country, kind: 'STATE' }] } },
+      select: { seriesId: true, placeId: true, at: true, value: true, unit: true, place: { select: { name: true } }, source: { select: { name: true, url: true, credit: true } } },
+      orderBy: { at: 'desc' },
+    })
+    const first = rows[0]
+    const same = rows.filter((r) => r.unit === first!.unit && r.source.name === first!.source.name)
+    return { source: first?.source ?? null, rows: same.map((r) => ({ series: r.seriesId, placeId: r.placeId, place: r.place.name, at: toDay(r.at), value: r.value })) }
+  },
+
   /**
    * One series over time for a place: the middle, lowest and highest price of all the markets inside it,
    * and how many there were. A line per source and unit, never mixed. `markets` changes from month to

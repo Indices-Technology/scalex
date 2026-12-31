@@ -46,6 +46,23 @@ describe.skipIf(!url)('market data pipeline on a database', async () => {
     await expect(pulse.topic('ng', 'gold')).rejects.toThrow(/not found/)
   })
 
+  it('tells the inflation stories from stored numbers, for the country and its states', async () => {
+    const { storyService } = await import('../layers/analytics/server/services/story.service')
+    await expect(storyService.topic('ng', 'inflation')).rejects.toThrow(/not found/)
+    expect(await storyService.posts('ng')).toEqual([])
+    const month = (back: number) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1)).toISOString().slice(0, 10) }
+    const cpi = (series: string, at: string, value: number, state?: string) => ({ series, name: series, place: placeChain('ng', { state }), at, value, unit: 'INDEX 2024=100' })
+    COLLECTORS.nbs = async () => [undefined, 'Lagos'].flatMap((s) => [cpi('cpi.food', month(13), 100, s), cpi('cpi.food', month(1), s ? 130 : 120, s), cpi('cpi.all', month(13), 100, s), cpi('cpi.all', month(1), 110, s)])
+    expect(await data.collect('nbs')).toMatchObject({ added: 8, held: 0 })
+    const t = await storyService.topic('ng', 'inflation')
+    expect(t.calculator!.options.map((o) => [o.slug, o.name, Math.round(o.times * 100)])).toEqual([['', 'All of Nigeria', 120], ['lagos', 'Lagos', 130]])
+    expect((await storyService.list('ng')).map((x) => x.topic)).toEqual(['inflation'])
+    expect(await storyService.list('xx')).toEqual([])
+    expect(t.stories[0]!.title).toBe('₦10,000 of food last year costs ₦12,000 now')
+    expect((await pulse.posts('ng', [])).map((p) => p.kind)).toEqual(['price', 'story'])
+    await expect(storyService.topic('ng', 'gold')).rejects.toThrow(/not found/)
+  })
+
   it("keeps a person's words and a person's withdrawal through the next run", async () => {
     const [item] = await pulse.live('ng')
     await prisma.pulseItem.update({ where: { id: item!.id }, data: { meaning: 'Mine', meaningBy: 'PERSON' } })

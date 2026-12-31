@@ -31,6 +31,10 @@ export const DATA_SOURCES: DataSourceDef[] = [
     id: 'wfp', name: 'World Food Programme', url: 'https://data.humdata.org/dataset/wfp-food-prices-for-nigeria', country: 'ng',
     licence: 'CC BY-IGO', credit: 'Source: World Food Programme price data (CC BY-IGO)', autoPublish: true, lateAfterDays: 75,
   },
+  {
+    id: 'nbs', name: 'National Bureau of Statistics', url: 'https://microdata.nigerianstat.gov.ng/index.php/catalog/154', country: 'ng',
+    licence: 'No reuse terms found', credit: 'Source: National Bureau of Statistics, Nigeria', autoPublish: true, lateAfterDays: 80,
+  },
 ]
 
 const NG_STATES = [
@@ -84,6 +88,7 @@ const NAMES: Record<string, string> = {
   'food.rice_imported': 'Imported rice', 'food.rice_local': 'Local rice', 'food.beans_white': 'White beans', 'food.beans_red': 'Red beans',
   'food.eggs': 'Eggs', 'food.meat_beef': 'Beef', 'food.meat_goat': 'Goat meat', 'food.oil_palm': 'Palm oil', 'food.oil_vegetable': 'Vegetable oil',
   'food.milk_powder': 'Powdered milk',
+  'cpi.food': 'Food price index', 'cpi.all': 'Price index, everything',
 }
 export const seriesName = (id: string, publisherName: string) => {
   const wholesale = id.endsWith('.wholesale')
