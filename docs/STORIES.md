@@ -31,6 +31,10 @@ holds (inflation went up, not down) is dropped or replaced by its opposite, by r
 
 - NBS price index collected monthly: country since 2023, all 37 states.
 - Six inflation stories, rewritten each month. `GET /api/v1/stories/:topic?country=ng`.
+- A picture for each story, tall for feeds and WhatsApp, wide for link previews:
+  `GET /api/v1/stories/:topic/cards/:story?country=ng&shape=post|link&site=...&accent=...`
+  (`analytics/server/utils/storyCard.ts`). The client sends its own web address and colour. Bars start
+  at zero; a story about a fall has none.
 - `POST /api/v1/pulse/posts` offers one story a day, after the price post and before news.
 - ScaleX sends the whole page: words, calculator, table, search title. A client only draws it, so a new topic needs no
   change there. MarketX: `/pulse/stories/:topic`.
@@ -39,7 +43,7 @@ holds (inflation went up, not down) is dropped or replaced by its opposite, by r
 
 | Step | What | Why it brings people |
 |---|---|---|
-| 2 | Share image per story, and one for the reader's own result | WhatsApp and Facebook show a picture, not a grey link |
+| 2 | Share image per story (built 2027-01-01), and one for the reader's own result | WhatsApp and Facebook show a picture, not a grey link |
 | 3 | A page per state (inflation in Lagos) | People search by state |
 | 4 | Series two: fuel, transport and cooking gas (NBS) | Everyone pays them |
 | 5 | Series three: single foods, beans to beef | The most searched prices. See "Open question" |

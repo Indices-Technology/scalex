@@ -36,6 +36,10 @@ export interface Story {
   paragraphs: string[]
   /** For a post: what to ask people. */
   ask: string
+  /** For a picture: two amounts to compare, the one that matters last. Null when a bar would mislead. */
+  bars: { label: string; value: number; text: string }[] | null
+  /** For a picture: what was measured and when. */
+  about: string
 }
 
 /** Long enough to reach the next edition, short enough that nobody posts last season's numbers. */
@@ -78,7 +82,10 @@ export function inflationStories(country: string, n: InflationNumbers): Story[] 
   const [now, was, month] = [monthName(n.at), monthName(monthsBack(n.at, 12)), monthName(n.at, false)]
   const costs = (rate: number) => SPEND * (1 + rate / 100)
   const buys = (rate: number) => SPEND / (1 + rate / 100)
-  const out: Omit<Story, 'id'>[] = []
+  const out: Omit<Story, 'id' | 'about'>[] = []
+  /** Bars start at zero, so there is nothing honest to draw for a fall. */
+  const compare = (...rows: [string, number, string][]) => (rows.every(([, v]) => v > 0) ? rows.map(([label, value, text]) => ({ label, value, text })) : null)
+  const rates = (a: string, x: number, b: string, y: number) => compare([a, x, pc(x)], [b, y, pc(y)])
 
   if (food.rate >= 1) {
     out.push({
@@ -88,6 +95,7 @@ export function inflationStories(country: string, n: InflationNumbers): Story[] 
         `That is what ${pc(food.rate)} food inflation means. If your food money is still ${naira(SPEND)}, it now buys what about ${naira(buys(food.rate))} bought last year.`,
       ],
       ask: 'What have you stopped buying, or started buying less of?',
+      bars: compare([was, SPEND, naira(SPEND)], [now, costs(food.rate), naira(costs(food.rate))]),
     })
   }
   if (all.before !== null && all.rate > 0 && all.before - all.rate >= 1) {
@@ -98,12 +106,14 @@ export function inflationStories(country: string, n: InflationNumbers): Story[] 
         'Inflation is speed. A bus that slows from 100 to 80 is still moving forward. On average prices are still going up, only not as fast as before. They come down only when inflation goes below zero.',
       ],
       ask: 'Name one thing that really got cheaper for you this year.',
+      bars: rates(`Prices rising, ${was}`, all.before, `Still rising, ${now}`, all.rate),
     })
   } else if (all.before !== null && all.rate - all.before >= 1) {
     out.push({
       slug: 'rising-faster', title: 'Prices are going up faster than last year',
       paragraphs: [`Inflation was ${pc(all.before)} in ${was}. In ${now} it was ${pc(all.rate)}. Prices were already going up. Now they are going up faster.`],
       ask: 'What went up the most for you this year?',
+      bars: rates(was, all.before, now, all.rate),
     })
   }
   if (all.rate > 0 && food.rate - all.rate >= 1) {
@@ -114,6 +124,7 @@ export function inflationStories(country: string, n: InflationNumbers): Story[] 
         'So a family that spends most of its money on food feels it more than the big number shows.',
       ],
       ask: 'Out of every ₦1,000 you spend, how much goes on food?',
+      bars: rates('Everything', all.rate, 'Food', food.rate),
     })
   }
   const ranked = [...n.states].sort((a, b) => b.food - a.food)
@@ -127,6 +138,7 @@ export function inflationStories(country: string, n: InflationNumbers): Story[] 
         'This is how fast prices went up inside each state. It does not mean food is cheaper in one state than in another.',
       ],
       ask: 'Which state are you in, and what does your market say?',
+      bars: rates(`${low.name}, slowest`, low.food, `${top.name}, fastest`, top.food),
     })
   }
   if (all.rate >= 1) {
@@ -137,6 +149,7 @@ export function inflationStories(country: string, n: InflationNumbers): Story[] 
         `To stand still you would need about ${naira(costs(all.rate))}. But check your own cost first. What you sell may have gone up more than this, or less.`,
       ],
       ask: 'When last did you change your prices?',
+      bars: compare([`Bought in ${was}`, SPEND, naira(SPEND)], [`Buys in ${now}`, buys(all.rate), naira(buys(all.rate))]),
     })
   }
   if (n.foodMonth !== null) {
@@ -152,9 +165,10 @@ export function inflationStories(country: string, n: InflationNumbers): Story[] 
         'This is the average for the country. Your own market can be different.',
       ],
       ask: 'Is it the same in your market?',
+      bars: rates('In one year', food.rate, 'In one month', m),
     })
   }
-  return out.map((s) => ({ id: `story-${s.slug}-${country}-${n.at.slice(0, 7)}`, ...s }))
+  return out.map((s) => ({ id: `story-${s.slug}-${country}-${n.at.slice(0, 7)}`, about: `Prices in the year to ${now}`, ...s }))
 }
 
 export const editionIsFresh = (at: string, now = new Date()) => now.getTime() - Date.parse(at) < EDITION_DAYS * 864e5

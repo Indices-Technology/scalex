@@ -81,6 +81,7 @@ places. Check names when reviewing; load the official list of 774 local governme
 | `GET /api/v1/pulse/topics/:slug?country=ng` | One lasting page (`dollar`): latest finding, two-year trend, earlier findings |
 | `POST /api/v1/pulse/posts` | What a posting account should post now. Send `{ country, posted }`; ScaleX keeps no record of who posted what |
 | `GET /api/v1/stories?country=ng` | Topics with a story page today |
+| `GET /api/v1/stories/:topic/cards/:story?country=ng` | One story as a PNG (`STORIES.md`) |
 | `GET /api/v1/stories/:topic?country=ng` | A whole story page, words included (`STORIES.md`). The client only draws it |
 | `GET /api/v1/series` | Everything we measure and how far back |
 | `GET /api/v1/series/:id?place=&from=&to=` | A chart's data: middle, lowest, highest, number of markets, credit line |

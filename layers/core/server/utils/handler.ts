@@ -14,7 +14,9 @@ import { AppError } from '../types/errors'
 export function defineApiHandler<T>(handler: (event: H3Event) => Promise<T> | T) {
   return defineEventHandler(async (event) => {
     try {
-      return { success: true as const, data: await handler(event) }
+      const data = await handler(event)
+      // A file (a picture) goes out as it is; the handler sets its content type.
+      return Buffer.isBuffer(data) ? (data as never) : { success: true as const, data }
     } catch (error) {
       if (isError(error)) throw error
       if (error instanceof AppError) {

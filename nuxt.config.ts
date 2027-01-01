@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 // ScaleX: one Nuxt app split into layers, like MarketX and Posta. Server-only for now: other apps
 // call it with an API key.
 export default defineNuxtConfig({
@@ -23,7 +25,11 @@ export default defineNuxtConfig({
   app: { head: { link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }] } },
 
   // On Vercel: a listing proposal is a vision-model round trip (~6-10 s, MarketX waits up to 60 s).
-  nitro: { vercel: { functions: { maxDuration: 60 } } },
+  nitro: {
+    vercel: { functions: { maxDuration: 60 } },
+    // For story pictures (analytics/server/utils/storyCard.ts).
+    serverAssets: [{ baseName: 'card-fonts', dir: fileURLToPath(new URL('./layers/analytics/server/fonts', import.meta.url)) }],
+  },
 
   routeRules: {
     '/': { redirect: '/growth' },
